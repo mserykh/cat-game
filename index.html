@@ -132,6 +132,38 @@ const sfx = {
   fail()  { [392, 330, 262].forEach((f, i) => tone(f, .16, 'triangle', .05, i * .14)); },
   bzzt()  { tone(90, .25, 'sawtooth', .05); }
 };
+/* background music: original 4-bar chiptune loop */
+const midi = m => 440 * Math.pow(2, (m - 69) / 12);
+const MUSIC_LEAD = [76,79,84,79, 81,79,76,0,   72,76,81,76, 79,0,76,74,
+                    77,81,84,81, 79,77,76,74,  74,79,83,79, 77,74,71,0];
+const MUSIC_BASS = [48,55,48,55, 45,52,45,52, 41,48,41,48, 43,50,43,50];
+const MUSIC_STEP = 60 / 132 / 2;
+let musicOn = false, musicNext = 0, musicStep = 0, musicGain = null;
+function mnote(freq, dur, type, vol, t) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + 0.03);
+}
+function musicTick() {
+  const a = actx;
+  if (!a || a.state !== 'running') return;
+  const want = !muted && (S.mode === 'title' || S.mode === 'alley' || S.mode === 'room');
+  if (!want) {
+    if (musicOn) { musicOn = false; const g = musicGain; g.gain.setTargetAtTime(0, a.currentTime, .04); setTimeout(() => g.disconnect(), 600); }
+    return;
+  }
+  if (!musicOn) {
+    musicOn = true; musicGain = a.createGain(); musicGain.gain.value = 1; musicGain.connect(a.destination);
+    musicNext = a.currentTime + .05;
+  }
+  while (musicNext < a.currentTime + .2) {
+    const i = musicStep % 32, lead = MUSIC_LEAD[i];
+    if (lead) mnote(midi(lead), MUSIC_STEP * .85, 'square', .016, musicNext);
+    if (i % 2 === 0) mnote(midi(MUSIC_BASS[i / 2]), MUSIC_STEP * 1.6, 'triangle', .045, musicNext);
+    musicNext += MUSIC_STEP; musicStep++;
+  }
+}
 // "Happy Birthday to You" melody (public domain)
 function birthdaySong() {
   const N = { G4: 392, A4: 440, B4: 494, C5: 523, D5: 587, E5: 659, F5: 698, G5: 784 };
@@ -786,6 +818,7 @@ function frame(now) {
   acc += Math.min(100, now - last); last = now;
   while (acc >= STEP) { if (S.mode !== 'paused') update(); acc -= STEP; }
   render();
+  musicTick();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

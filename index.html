@@ -132,6 +132,7 @@ const sfx = {
   fail()  { [392, 330, 262].forEach((f, i) => tone(f, .16, 'triangle', .05, i * .14)); },
   bzzt()  { tone(90, .25, 'sawtooth', .05); },
   grumble() { tone(170, .12, 'sawtooth', .04, 0, 40); tone(150, .22, 'sawtooth', .04, .13, -50); },
+  rain()  { noise(.8, .035); },
   meow()  { tone(520, .08, 'triangle', .045, 0, 260); tone(780, .2, 'triangle', .045, .08, -380); },
   rattle() { tone(260 + Math.random() * 80, .03, 'square', .018); },
   select() { tone(520, .05, 'square', .03); tone(780, .06, 'square', .03, .04); }
@@ -226,6 +227,9 @@ const dogTop = [
 const DOG_PAL = { D: '#9a7458', d: '#5e4634', k: '#1b1210', n: '#2b1a14', c: '#e0413a' };
 SPR.dogA = makeSprite([...dogTop, '..DD.DD.....DD.DD...', '..d...d.....d...d...'], DOG_PAL);
 SPR.dogB = makeSprite([...dogTop, '...DD.D....DD.D.....', '...d...d...d...d....'], DOG_PAL);
+const DOG2_PAL = { D: '#6a6372', d: '#3a3440', k: '#f4f0e8', n: '#111', c: '#3a7bd5' };
+SPR.dog2A = makeSprite([...dogTop, '..DD.DD.....DD.DD...', '..d...d.....d...d...'], DOG2_PAL);
+SPR.dog2B = makeSprite([...dogTop, '...DD.D....DD.D.....', '...d...d...d...d....'], DOG2_PAL);
 SPR.mouse = makeSprite([
   '.....pg..',
   '..gggggkg',
@@ -504,9 +508,9 @@ function drawWindow(w, deco) {
 /* ---------- difficulty ---------- */
 const DIFFS = {
   easy:   { label: 'ЛЁГКИЙ',  tag: 'ЛЁГ',  tagCol: '#7be08a', timeMul: 1.6, timeDrop: 0, timeDropMax: 0,
-            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 }, grannies: false, backToStart: false },
+            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 }, grannies: false, backToStart: false, rain: false, dog2Level: 0 },
   normal: { label: 'ОБЫЧНЫЙ', tag: 'ОБЫЧ', tagCol: '#cfc0e0', timeMul: 1,   timeDrop: 2, timeDropMax: 8,
-            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true, grannies: true,  backToStart: true }
+            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true, grannies: true,  backToStart: true,  rain: true,  dog2Level: 3 }
 };
 const DIFF_ORDER = ['easy', 'normal'];
 const DIFF_BTNS = { easy: { x: 76, y: 86, w: 80, h: 16 }, normal: { x: 164, y: 86, w: 80, h: 16 } };
@@ -517,7 +521,7 @@ const DIFF = () => DIFFS[S.diff];
 /* ---------- state ---------- */
 const S = { mode: 'title', t: 0, modeT: 0, score: 0, hi: 0, diff: DIFFS[store.get('wa-diff', 'easy')] ? store.get('wa-diff', 'easy') : 'easy', lives: 9, level: 1, roomsDone: 0,
   dog: { x: 340, dir: -1, anim: 0, chasing: false }, pots: [], parts: [], floaters: [], confetti: [],
-  winTimer: 60, potTimer: 360, canCat: null, canTimer: 300, granny: null, grannyTimer: 240, flash: 0, shake: 0, prevMode: null };
+  winTimer: 60, potTimer: 360, canCat: null, canTimer: 300, granny: null, grannyTimer: 240, dog2: null, rain: 0, rainTimer: 900, flash: 0, shake: 0, prevMode: null };
 S.hi = loadHi(S.diff);
 function setDiff(d) {
   if (!DIFFS[d] || d === S.diff) return;
@@ -537,7 +541,7 @@ function catBox() { return { x: cat.x + 2, y: cat.y, w: 12, h: CAT_H }; }
 function nextRoomType() { return ['mice', 'yarn', 'party'][S.roomsDone % 3]; }
 
 function newGame() {
-  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, canCat: null, canTimer: 180, granny: null, grannyTimer: 240, flash: 14 });
+  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, canCat: null, canTimer: 180, granny: null, grannyTimer: 240, dog2: null, rain: 0, rainTimer: 900, flash: 14 });
   S.dog = { x: 340, dir: -1, anim: 0, chasing: false };
   for (const w of windows) { w.open = 0; w.cool = 0; }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, face: 1, inv: 120, knock: 0, drop: 0 });
@@ -608,7 +612,7 @@ function hurt(msg, fallFrom) {
     return;
   }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, inv: 120, knock: 0 });
-  S.dog.x = 340; S.dog.dir = -1; S.pots = []; S.canCat = null; S.canTimer = 150; S.granny = null; S.grannyTimer = 150;
+  S.dog.x = 340; S.dog.dir = -1; if (S.dog2) { S.dog2.x = 400; S.dog2.dir = -1; } S.pots = []; S.canCat = null; S.canTimer = 150; S.granny = null; S.grannyTimer = 150;
 }
 
 /* ---------- alley ---------- */
@@ -635,20 +639,18 @@ function updateAlley() {
     } else if (w.cool > 0) w.cool--;
   }
 
-  // dog
-  const d = S.dog, catLow = cat.y + CAT_H >= GROUND - 1 && cat.inv <= 0 && Math.abs(cat.x - d.x) < DIFF().dogRange;
-  let spd;
-  if (catLow) {
-    if (!d.chasing) sfx.woof();
-    d.chasing = true; d.dir = cat.x > d.x ? 1 : -1;
-    spd = Math.abs(cat.x - d.x) < 1 ? 0 : Math.min(1.45, 1.1 + lvl * .08) * DIFF().dogSpeed;
-  } else {
-    d.chasing = false;
-    if (d.x < 16) d.dir = 1; if (d.x > 286) d.dir = -1;
-    spd = (.5 + lvl * .06) * DIFF().dogSpeed;
+  updateRain();
+
+  // dogs (a second one joins on higher levels in normal mode)
+  const d2l = DIFF().dog2Level;
+  if (d2l && S.level >= d2l && !S.dog2) {
+    S.dog2 = { x: 400, dir: -1, anim: 0, chasing: false };
+    floater(W / 2, 114, 'ЕЩЁ ОДНА СОБАКА!', '#ff8f8f');
   }
-  d.x += d.dir * spd; d.anim += spd * .12;
-  if (cat.inv <= 0 && overlap(catBox(), { x: d.x + 3, y: GROUND - 9, w: 15, h: 9 })) hurt('ГАВ!');
+  updateDog(S.dog, 1, 1);
+  if (S.mode !== 'alley') return;
+  if (S.dog2) updateDog(S.dog2, .9, 1.15);
+  if (S.mode !== 'alley') return;
 
   // falling flowerpots
   if (--S.potTimer <= 0) {
@@ -671,6 +673,50 @@ function updateAlley() {
   }
   S.pots = S.pots.filter(p => !p.dead);
 }
+function updateDog(d, chaseMul, walkMul) {
+  const lvl = S.level, catLow = cat.y + CAT_H >= GROUND - 1 && cat.inv <= 0 && Math.abs(cat.x - d.x) < DIFF().dogRange;
+  let spd;
+  if (catLow) {
+    if (!d.chasing) sfx.woof();
+    d.chasing = true; d.dir = cat.x > d.x ? 1 : -1;
+    spd = Math.abs(cat.x - d.x) < 1 ? 0 : Math.min(1.45, 1.1 + lvl * .08) * DIFF().dogSpeed * chaseMul;
+  } else {
+    d.chasing = false;
+    if (d.x < 16) d.dir = 1; if (d.x > 286) d.dir = -1;
+    spd = (.5 + lvl * .06) * DIFF().dogSpeed * walkMul;
+  }
+  d.x += d.dir * spd; d.anim += spd * .12;
+  if (cat.inv <= 0 && overlap(catBox(), { x: d.x + 3, y: GROUND - 9, w: 15, h: 9 })) hurt('ГАВ!');
+}
+
+// rain (normal mode): window sills get slippery, a cat standing on one too long slides off
+const RAIN_LEN = 600;
+function updateRain() {
+  if (!DIFF().rain) return;
+  if (S.rain > 0) { if (--S.rain === 0) S.rainTimer = 900 + rnd(0, 600); }
+  else if (--S.rainTimer <= 0) { S.rain = RAIN_LEN; floater(W / 2, 30, 'ДОЖДЬ!', '#8fd0ff'); sfx.rain(); }
+  if (S.rain > 0 && cat.onGround && cat.plat && cat.plat.kind === 'sill' && cat.knock <= 0) {
+    if (cat.wetPlat !== cat.plat) { cat.wetPlat = cat.plat; cat.wetT = 0; }
+    if (++cat.wetT > 45) {
+      const p = cat.plat, dir = cat.x + CAT_W / 2 < p.x + p.w / 2 ? -1 : 1;
+      cat.x += dir * Math.min(1.5, (cat.wetT - 45) * .03);
+      if (cat.wetT === 46) floater(cat.x + 8, cat.y - 8, 'СКОЛЬЗКО!', '#8fd0ff');
+    }
+  } else if (!cat.onGround || !cat.plat || cat.plat.kind !== 'sill') { cat.wetPlat = null; cat.wetT = 0; }
+}
+function drawRain() {
+  if (!(S.rain > 0)) return;
+  const a = Math.min(1, (RAIN_LEN - S.rain) / 60, S.rain / 60);
+  ctx.fillStyle = `rgba(20,30,70,${.22 * a})`; ctx.fillRect(0, 14, W, H - 14);
+  ctx.fillStyle = `rgba(140,200,255,${.75 * a})`;
+  for (const w of windows) ctx.fillRect(w.sill.x, w.sill.y, w.sill.w, 1);
+  ctx.fillStyle = `rgba(170,210,255,${.55 * a})`;
+  for (let i = 0; i < 80; i++) {
+    const x = (i * 53 + S.t * 2) % (W + 40) - 20, y = (i * 37 + S.t * 7) % (H - 14) + 14;
+    ctx.fillRect(x, y, 1, 2); ctx.fillRect(x - 1, y + 2, 1, 2);
+  }
+}
+
 function drawPot(p) {
   const x = Math.round(p.x + (p.t > 0 ? Math.sin(S.t * .9) : 0)), y = Math.round(p.y);
   ctx.fillStyle = '#5bbf6a'; ctx.fillRect(x + 1, y, 1, 2); ctx.fillRect(x + 3, y - 1, 1, 3); ctx.fillRect(x + 5, y, 1, 2);
@@ -692,6 +738,8 @@ function renderAlley() {
   for (const p of S.pots) drawPot(p);
   drawCat();
   const d = S.dog; spr(((d.anim | 0) % 2) ? SPR.dogA : SPR.dogB, d.x, GROUND - 10, d.dir);
+  const d2 = S.dog2; if (d2) spr(((d2.anim | 0) % 2) ? SPR.dog2A : SPR.dog2B, d2.x, GROUND - 10, d2.dir);
+  drawRain();
   drawFX(); drawHUD();
 }
 
@@ -803,6 +851,7 @@ function returnToAlley() {
     // normal mode: after any room the cat starts again at the bottom left and has to climb back up
     Object.assign(cat, { x: 8, y: GROUND - CAT_H, face: 1, onGround: true, plat: null, drop: 0 });
     S.dog.x = 340; S.dog.dir = -1; S.dog.chasing = false;
+    if (S.dog2) { S.dog2.x = 400; S.dog2.dir = -1; S.dog2.chasing = false; }
   }
   Object.assign(cat, { vx: 0, vy: 0, inv: 90, knock: 0 });
   S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90; S.canCat = null; S.canTimer = 150; S.granny = null; S.grannyTimer = 180;

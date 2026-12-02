@@ -805,8 +805,14 @@ function updateRoom() {
   const R = room;
   if (R.intro > 0) { R.intro--; return; }
   if (R.end > 0) { if (--R.end === 0) exitRoom(R.success); return; }
-  const sticky = inJam();
-  if (sticky && !cat.sticky) floater(cat.x + 8, cat.y - 8, 'ЛИПКО!', '#ff8fb8');
+  const jam = jamUnderCat(), sticky = jam.length > 0;
+  if (sticky && !cat.sticky) floater(cat.x + 8, cat.y - 16, 'ЛИПКО!', '#ff8fb8');
+  // stepping into a fresh puddle costs time once per puddle; it stays sticky after that
+  const fresh = jam.filter(q => !q.hit);
+  if (fresh.length) {
+    fresh.forEach(q => q.hit = true); sfx.splat();
+    R.t = Math.max(1, R.t - DIFF().vacSec * 60); floater(cat.x + 8, cat.y - 6, '-' + DIFF().vacSec + ' СЕК', '#ff8f8f');
+  }
   cat.sticky = sticky;
   updateCat(R.plats, ROOM_FLOOR);
   R.t--;
@@ -972,9 +978,9 @@ function updateJam(R, cb) {
   for (const q of J.puddles) if (--q.life <= 0) { q.dead = true; q.p.jarGone = false; }
   J.puddles = J.puddles.filter(q => !q.dead);
 }
-function inJam() {
-  const J = room && room.jam; if (!J || cat.y + CAT_H < ROOM_FLOOR - 1) return false;
-  return J.puddles.some(q => cat.x + 12 > q.x && cat.x + 4 < q.x + q.w);
+function jamUnderCat() {
+  const J = room && room.jam; if (!J || cat.y + CAT_H < ROOM_FLOOR - 1) return [];
+  return J.puddles.filter(q => cat.x + 12 > q.x && cat.x + 4 < q.x + q.w);
 }
 
 function drawPlat(p) {

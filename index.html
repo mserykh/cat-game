@@ -623,6 +623,7 @@ function hurt(msg, fallFrom) {
 }
 
 /* ---------- alley ---------- */
+const WIN_SHOWN = 30;
 function updateAlley() {
   const lvl = S.level;
   updateCanCats();
@@ -633,18 +634,20 @@ function updateAlley() {
   // windows open and close
   if (--S.winTimer <= 0) {
     const openN = windows.filter(w => w.open > 0).length;
-    // never open the window the cat is sitting in front of: it would be pulled into the room before seeing it light up
-    const cb = catBox();
-    const closed = windows.filter(w => w.open <= 0 && w.cool <= 0 && !(S.granny && S.granny.w === w) && !overlap(cb, w));
+    // never open a window at or right next to the cat: it has to make its own way to a lit window
+    const cb = catBox(), near = { x: cb.x - 30, y: cb.y - 30, w: cb.w + 60, h: cb.h + 60 };
+    const closed = windows.filter(w => w.open <= 0 && w.cool <= 0 && !(S.granny && S.granny.w === w) && !overlap(near, w));
     if (openN < 2 && closed.length) {
-      const w = pick(closed); w.open = Math.round(Math.max(160, 340 - lvl * 25) * DIFF().winMul); w.type = nextRoomType(); sfx.open();
+      const w = pick(closed); w.age = 0; w.open = Math.round(Math.max(160, 340 - lvl * 25) * DIFF().winMul); w.type = nextRoomType(); sfx.open();
     }
     S.winTimer = Math.max(70, 170 - lvl * 15) + rnd(0, 60);
   }
   for (const w of windows) {
     if (w.open > 0) {
       if (--w.open === 0) w.cool = 60;
-      if (overlap(catBox(), w)) { enterRoom(w.type, w); return; }
+      w.age = (w.age || 0) + 1;
+      // the room only counts once the window has been visibly lit for half a second
+      if (w.open > 0 && w.age >= WIN_SHOWN && overlap(catBox(), w)) { enterRoom(w.type, w); return; }
     } else if (w.cool > 0) w.cool--;
   }
 

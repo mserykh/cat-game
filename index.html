@@ -564,7 +564,7 @@ const G = .35, JUMP = -5.7, JUMP_WOBBLY = -3.6, SPEED = 1.6;
 function updateCat(plats, floorY) {
   const c = cat, wasGround = c.onGround, prevPlat = c.plat;
   if (c.knock > 0) c.knock--;
-  else { const ax = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); c.vx = ax * SPEED * (c.sticky ? .3 : 1); if (ax) c.face = ax; }
+  else { const ax = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); c.vx = ax * SPEED * (c.sticky ? .3 : c.jamT > 0 ? .5 : 1); if (ax) c.face = ax; }
   if (jumpBuf > 0) jumpBuf--;
   if (jumpBuf > 0 && c.coyote > 0 && c.knock <= 0) {
     const weak = c.sticky || (c.lastPlat && c.lastPlat.wobbly && DIFF().wobblyCans);
@@ -806,7 +806,7 @@ function enterRoom(type, win) {
     room.items = spots.map((p, i) => ({ x: p.x + p.w / 2 - 4, y: p.y - 10, col: GIFT_COLS[i], ph: i }));
     room.items.push({ x: 292, y: ROOM_FLOOR - 10, col: GIFT_COLS[5], ph: 5 });
   }
-  Object.assign(cat, { x: 14, y: ROOM_FLOOR - CAT_H, vx: 0, vy: 0, face: 1, inv: 0, knock: 0, drop: 0 });
+  Object.assign(cat, { x: 14, y: ROOM_FLOOR - CAT_H, vx: 0, vy: 0, face: 1, inv: 0, knock: 0, drop: 0, sticky: false, jamT: 0 });
   S.parts = []; S.flash = 14;
   setMode('room');
 }
@@ -824,6 +824,12 @@ function updateRoom() {
     R.t = Math.max(1, R.t - DIFF().vacSec * 60); floater(cat.x + 8, cat.y - 6, '-' + DIFF().vacSec + ' СЕК', '#ff8f8f');
   }
   cat.sticky = sticky;
+  // sticky paws: after leaving the puddle the cat stays slow for a few seconds, dripping jam
+  if (sticky) cat.jamT = JAM_PAWS;
+  else if (cat.jamT > 0) {
+    cat.jamT--;
+    if (cat.vx && cat.onGround && S.t % 8 === 0) S.parts.push({ x: cat.x + 8 + rnd(-4, 4), y: cat.y + CAT_H - 1, vx: 0, vy: 0, life: 25, col: '#b8243c' });
+  }
   updateCat(R.plats, ROOM_FLOOR);
   R.t--;
   const cb = catBox();
@@ -902,7 +908,7 @@ function returnToAlley() {
     S.dog.x = 340; S.dog.dir = -1; S.dog.chasing = false;
     if (S.dog2) { S.dog2.x = 400; S.dog2.dir = -1; S.dog2.chasing = false; }
   }
-  Object.assign(cat, { vx: 0, vy: 0, inv: 90, knock: 0, sticky: false });
+  Object.assign(cat, { vx: 0, vy: 0, inv: 90, knock: 0, sticky: false, jamT: 0 });
   S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90; S.canCat = null; S.canTimer = 150; S.granny = null; S.grannyTimer = 180;
   const nl = 1 + Math.floor(S.roomsDone / 2);
   if (nl > S.level) { S.level = nl; floater(W / 2, 100, 'УРОВЕНЬ ' + nl); }
@@ -959,7 +965,7 @@ function drawRoomBg(type, quiet) {
   ctx.fillStyle = '#62402a'; for (let y = ROOM_FLOOR + 5; y < H; y += 6) for (let x = (y % 12) * 2; x < W; x += 30) ctx.fillRect(x, y, 1, 6);
 }
 // jam jars (normal mode, kitchen): a jar on a shelf wobbles, falls, and leaves a sticky puddle on the floor
-const JAR_W = 9, JAR_H = 11, TREAT_PTS = 500;
+const JAR_W = 9, JAR_H = 11, TREAT_PTS = 500, JAM_PAWS = 180;
 function drawJar(x, y) {
   x = Math.round(x); y = Math.round(y);
   ctx.fillStyle = '#e9e2d0'; ctx.fillRect(x, y + 3, JAR_W, JAR_H - 3);           // glass

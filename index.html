@@ -133,8 +133,7 @@ const sfx = {
   bzzt()  { tone(90, .25, 'sawtooth', .05); },
   grumble() { tone(170, .12, 'sawtooth', .04, 0, 40); tone(150, .22, 'sawtooth', .04, .13, -50); },
   rain()  { noise(.8, .035); },
-  beep()  { tone(880, .06, 'square', .035); tone(880, .08, 'square', .035, .1); },
-  vroom() { tone(110, .25, 'sawtooth', .025, 0, 160); },
+  splat() { noise(.15, .05); tone(140, .12, 'triangle', .04, 0, -60); },
   meow()  { tone(520, .08, 'triangle', .045, 0, 260); tone(780, .2, 'triangle', .045, .08, -380); },
   rattle() { tone(260 + Math.random() * 80, .03, 'square', .018); },
   select() { tone(520, .05, 'square', .03); tone(780, .06, 'square', .03, .04); }
@@ -232,16 +231,6 @@ SPR.dogB = makeSprite([...dogTop, '...DD.D....DD.D.....', '...d...d...d...d....'
 const DOG2_PAL = { D: '#6a6372', d: '#3a3440', k: '#f4f0e8', n: '#111', c: '#3a7bd5' };
 SPR.dog2A = makeSprite([...dogTop, '..DD.DD.....DD.DD...', '..d...d.....d...d...'], DOG2_PAL);
 SPR.dog2B = makeSprite([...dogTop, '...DD.D....DD.D.....', '...d...d...d...d....'], DOG2_PAL);
-// RC toy car for the kitchen (normal mode), faces right
-SPR.rcCar = makeSprite([
-  '...........a....',
-  '....rrrrrrra....',
-  '...rwwrwwwrr....',
-  '..rrwwrwwwwrr...',
-  'rrrrrrrrrrrrrrry',
-  'dddrrrrrrrrrrddr',
-  '.kkk.......kkk..',
-  '.kgk.......kgk..'], { r: '#e0413a', w: '#9fd8ff', d: '#a02a26', k: '#1b1210', g: '#7a7a8a', y: '#ffe9a8', a: '#2a1838' });
 SPR.mouse = makeSprite([
   '.....pg..',
   '..gggggkg',
@@ -522,9 +511,9 @@ function drawWindow(w, deco) {
 /* ---------- difficulty ---------- */
 const DIFFS = {
   easy:   { label: 'ЛЁГКИЙ',  tag: 'ЛЁГ',  tagCol: '#7be08a', timeMul: 1.6, timeDrop: 0, timeDropMax: 0,
-            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 }, grannies: false, backToStart: false, rain: false, dog2Level: 0, wobblyCans: false, rcCar: false },
+            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 }, grannies: false, backToStart: false, rain: false, dog2Level: 0, wobblyCans: false, jamJars: false },
   normal: { label: 'ОБЫЧНЫЙ', tag: 'ОБЫЧ', tagCol: '#cfc0e0', timeMul: 1,   timeDrop: 2, timeDropMax: 8,
-            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true, grannies: true,  backToStart: true,  rain: true,  dog2Level: 3, wobblyCans: true,  rcCar: true }
+            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true, grannies: true,  backToStart: true,  rain: true,  dog2Level: 3, wobblyCans: true,  jamJars: true }
 };
 const DIFF_ORDER = ['easy', 'normal'];
 const DIFF_BTNS = { easy: { x: 76, y: 86, w: 80, h: 16 }, normal: { x: 164, y: 86, w: 80, h: 16 } };
@@ -567,10 +556,10 @@ const G = .35, JUMP = -5.7, JUMP_WOBBLY = -3.6, SPEED = 1.6;
 function updateCat(plats, floorY) {
   const c = cat, wasGround = c.onGround, prevPlat = c.plat;
   if (c.knock > 0) c.knock--;
-  else { const ax = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); c.vx = ax * SPEED; if (ax) c.face = ax; }
+  else { const ax = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); c.vx = ax * SPEED * (c.sticky ? .3 : 1); if (ax) c.face = ax; }
   if (jumpBuf > 0) jumpBuf--;
   if (jumpBuf > 0 && c.coyote > 0 && c.knock <= 0) {
-    const weak = c.lastPlat && c.lastPlat.wobbly && DIFF().wobblyCans;
+    const weak = c.sticky || (c.lastPlat && c.lastPlat.wobbly && DIFF().wobblyCans);
     c.vy = weak ? JUMP_WOBBLY : JUMP; c.coyote = 0; jumpBuf = 0;
     if (weak) { sfx.clang(); c.wobble = 12; } else sfx.jump();
   }
@@ -794,7 +783,7 @@ function enterRoom(type, win) {
   if (type === 'mice') {
     room.plats = [{ x: 118, y: 150, w: 84, kind: 'table' }, { x: 16, y: 118, w: 70, kind: 'shelf' },
                   { x: 232, y: 116, w: 72, kind: 'shelf' }, { x: 128, y: 84, w: 64, kind: 'shelf' }];
-    if (df.rcCar) room.car = { x: 280, dir: -1, cd: 0, spd: 0, drive: 0, wait: 90 };
+    if (df.jamJars) { room.jam = { timer: 150, jar: null, puddles: [] }; for (const p of room.plats) p.jarGone = false; }
   } else if (type === 'yarn') {
     room.plats = [{ x: 30, y: 154, w: 84, kind: 'couch' }, { x: 140, y: 136, w: 36, kind: 'table' },
                   { x: 206, y: 110, w: 64, kind: 'books' }];
@@ -816,6 +805,9 @@ function updateRoom() {
   const R = room;
   if (R.intro > 0) { R.intro--; return; }
   if (R.end > 0) { if (--R.end === 0) exitRoom(R.success); return; }
+  const sticky = inJam();
+  if (sticky && !cat.sticky) floater(cat.x + 8, cat.y - 8, 'ЛИПКО!', '#ff8fb8');
+  cat.sticky = sticky;
   updateCat(R.plats, ROOM_FLOOR);
   R.t--;
   const cb = catBox();
@@ -837,27 +829,7 @@ function updateRoom() {
       if (--m.life <= 0) { m.dead = true; burst(m.x + 4, m.y + 2, '#c9c2d6', 5); }
       if (!m.dead && overlap(cb, { x: m.x, y: m.y, w: 9, h: 4 })) { m.dead = true; got(m.x + 4, m.y, '#c9c2d6'); }
     }
-    const car = R.car;
-    if (car) {
-      // drives in dashes: revs in place (headlight blinking), then zooms off, sometimes turning around
-      if (car.cd > 0) car.cd--;
-      if (car.wait > 0) {
-        car.spd = 0;
-        if (--car.wait === 0) {
-          if (Math.random() < .35) car.dir *= -1;
-          car.drive = rnd(50, 110); sfx.vroom();
-        }
-      } else {
-        car.spd = Math.min(2.2 + S.level * .1, car.spd + .15);
-        if (--car.drive <= 0) car.wait = rnd(30, 60);
-      }
-      car.x += car.dir * car.spd;
-      if (car.x < 0) { car.x = 0; car.dir = 1; } if (car.x > W - 16) { car.x = W - 16; car.dir = -1; }
-      if (car.cd <= 0 && overlap(cb, { x: car.x, y: ROOM_FLOOR - 7, w: 16, h: 7 })) {
-        car.cd = 60; sfx.beep(); cat.vy = -4.2; cat.vx = (cat.x + 8 < car.x + 8 ? -1 : 1) * 2; cat.knock = 24;
-        R.t = Math.max(1, R.t - DIFF().vacSec * 60); floater(cat.x + 8, cat.y - 8, '-' + DIFF().vacSec + ' СЕК', '#ff8f8f');
-      }
-    }
+    if (R.jam) updateJam(R, cb);
   } else if (R.type === 'yarn') {
     if (--R.spawn <= 0 && R.items.length < 2) {
       R.items.push({ x: rnd(40, 280), y: 26, vx: (Math.random() < .5 ? -1 : 1) * rnd(.6, 1.2), vy: 0, r: 4, col: pick(YARN_COLS) });
@@ -908,7 +880,7 @@ function returnToAlley() {
     S.dog.x = 340; S.dog.dir = -1; S.dog.chasing = false;
     if (S.dog2) { S.dog2.x = 400; S.dog2.dir = -1; S.dog2.chasing = false; }
   }
-  Object.assign(cat, { vx: 0, vy: 0, inv: 90, knock: 0 });
+  Object.assign(cat, { vx: 0, vy: 0, inv: 90, knock: 0, sticky: false });
   S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90; S.canCat = null; S.canTimer = 150; S.granny = null; S.grannyTimer = 180;
   const nl = 1 + Math.floor(S.roomsDone / 2);
   if (nl > S.level) { S.level = nl; floater(W / 2, 100, 'УРОВЕНЬ ' + nl); }
@@ -964,6 +936,47 @@ function drawRoomBg(type, quiet) {
   ctx.fillStyle = '#8f6040'; ctx.fillRect(0, ROOM_FLOOR, W, 1);
   ctx.fillStyle = '#62402a'; for (let y = ROOM_FLOOR + 5; y < H; y += 6) for (let x = (y % 12) * 2; x < W; x += 30) ctx.fillRect(x, y, 1, 6);
 }
+// jam jars (normal mode, kitchen): a jar on a shelf wobbles, falls, and leaves a sticky puddle on the floor
+function drawJar(x, y) {
+  x = Math.round(x); y = Math.round(y);
+  ctx.fillStyle = '#e9e2d0'; ctx.fillRect(x, y, 6, 6);
+  ctx.fillStyle = '#b8243c'; ctx.fillRect(x + 1, y + 2, 4, 3);
+  ctx.fillStyle = '#d0533f'; ctx.fillRect(x, y, 6, 2);
+}
+function updateJam(R, cb) {
+  const J = R.jam;
+  if (!J.jar && --J.timer <= 0) {
+    const shelves = R.plats.filter(p => p.kind === 'shelf' && !p.jarGone);
+    if (shelves.length) {
+      const p = pick(shelves);
+      p.jarGone = true; J.jar = { p, x: p.x + 10, y: p.y - 6, vy: 0, state: 'wobble', t: 42 };
+    }
+    J.timer = Math.max(140, 260 - S.level * 15) + rnd(0, 90);
+  }
+  const j = J.jar;
+  if (j) {
+    if (j.state === 'wobble') { if (j.t % 8 === 0) sfx.rattle(); if (--j.t <= 0) j.state = 'fall'; }
+    else {
+      j.vy = Math.min(j.vy + .25, 5); j.y += j.vy;
+      if (cat.knock <= 0 && overlap(cb, { x: j.x, y: j.y, w: 6, h: 6 })) {
+        sfx.clang(); cat.vy = -3; cat.vx = (cat.x + 8 < j.x + 3 ? -1 : 1) * 1.6; cat.knock = 20;
+        R.t = Math.max(1, R.t - DIFF().vacSec * 60); floater(cat.x + 8, cat.y - 8, '-' + DIFF().vacSec + ' СЕК', '#ff8f8f');
+      }
+      if (j.y + 6 >= ROOM_FLOOR) {
+        sfx.splat(); burst(j.x + 3, ROOM_FLOOR - 2, '#b8243c', 10); burst(j.x + 3, ROOM_FLOOR - 2, '#e9e2d0', 4);
+        J.puddles.push({ x: clamp(j.x + 3 - 13, 0, W - 26), w: 26, life: 420, p: j.p });
+        J.jar = null;
+      }
+    }
+  }
+  for (const q of J.puddles) if (--q.life <= 0) { q.dead = true; q.p.jarGone = false; }
+  J.puddles = J.puddles.filter(q => !q.dead);
+}
+function inJam() {
+  const J = room && room.jam; if (!J || cat.y + CAT_H < ROOM_FLOOR - 1) return false;
+  return J.puddles.some(q => cat.x + 12 > q.x && cat.x + 4 < q.x + q.w);
+}
+
 function drawPlat(p) {
   const { x, y, w } = p;
   if (p.kind === 'table') {
@@ -972,7 +985,7 @@ function drawPlat(p) {
   } else if (p.kind === 'shelf') {
     ctx.fillStyle = '#6b4430'; ctx.fillRect(x + 6, y + 3, 2, 5); ctx.fillRect(x + w - 8, y + 3, 2, 5);
     ctx.fillStyle = '#a06c42'; ctx.fillRect(x, y, w, 3);
-    ctx.fillStyle = '#e9e2d0'; ctx.fillRect(x + 10, y - 6, 6, 6); ctx.fillStyle = '#d0533f'; ctx.fillRect(x + 10, y - 6, 6, 2);
+    if (!p.jarGone) drawJar(x + 10, y - 6);
   } else if (p.kind === 'couch') {
     ctx.fillStyle = '#8f3a5e'; ctx.fillRect(x, y, w, ROOM_FLOOR - y - 3);
     ctx.fillStyle = '#b14f78'; ctx.fillRect(x, y, w, 4);
@@ -995,10 +1008,16 @@ function renderRoom() {
   drawRoomBg(R.type);
   for (const p of R.plats) drawPlat(p);
   if (R.type === 'mice') for (const m of R.items) spr(SPR.mouse, m.x, m.y, m.dir);
-  if (R.car) {
-    const car = R.car, jig = car.wait > 0 && (S.t >> 1) % 2 ? -1 : 0;
-    spr(SPR.rcCar, car.x, ROOM_FLOOR - 8 + jig, car.dir);
-    if (car.wait > 0 && (S.t >> 3) % 2) { ctx.fillStyle = 'rgba(255,233,168,.5)'; ctx.fillRect(car.dir > 0 ? car.x + 16 : car.x - 6, ROOM_FLOOR - 5, 6, 2); }
+  if (R.jam) {
+    const J = R.jam;
+    for (const q of J.puddles) {
+      const a = Math.min(1, q.life / 60);
+      ctx.fillStyle = `rgba(150,18,48,${.95 * a})`;
+      ctx.fillRect(q.x + 4, ROOM_FLOOR - 3, q.w - 8, 1); ctx.fillRect(q.x + 1, ROOM_FLOOR - 2, q.w - 2, 2); ctx.fillRect(q.x, ROOM_FLOOR, q.w, 2);
+      ctx.fillStyle = `rgba(240,90,120,${.9 * a})`; ctx.fillRect(q.x + 6, ROOM_FLOOR - 2, 5, 1); ctx.fillRect(q.x + q.w - 10, ROOM_FLOOR - 1, 3, 1);
+      ctx.fillStyle = `rgba(233,226,208,${a})`; ctx.fillRect(q.x + 9, ROOM_FLOOR - 3, 2, 1); ctx.fillRect(q.x + 17, ROOM_FLOOR - 2, 1, 1);
+    }
+    if (J.jar) drawJar(J.jar.x + (J.jar.state === 'wobble' ? ((S.t >> 1) % 2 ? 1 : -1) : 0), J.jar.y);
   }
   if (R.type === 'yarn') {
     for (const y of R.items) drawYarn(y.x, y.y, y.r, y.col);

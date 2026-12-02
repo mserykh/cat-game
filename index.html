@@ -553,7 +553,7 @@ function newGame() {
 /* ---------- cat physics ---------- */
 const G = .35, JUMP = -5.7, JUMP_WOBBLY = -3.6, SPEED = 1.6;
 function updateCat(plats, floorY) {
-  const c = cat, wasGround = c.onGround;
+  const c = cat, wasGround = c.onGround, prevPlat = c.plat;
   if (c.knock > 0) c.knock--;
   else { const ax = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); c.vx = ax * SPEED; if (ax) c.face = ax; }
   if (jumpBuf > 0) jumpBuf--;
@@ -579,6 +579,7 @@ function updateCat(plats, floorY) {
     else if (b >= floorY) { c.y = floorY - CAT_H; c.vy = 0; c.onGround = true; }
   }
   if (c.drop > 0) c.drop--;
+  c.landed = c.onGround && (!wasGround || prevPlat !== c.plat);
   if (c.onGround) { c.coyote = 6; c.lastPlat = c.plat; } else if (c.coyote > 0) c.coyote--;
   if (c.wobble > 0) c.wobble--;
   if (c.onGround && c.vx) c.anim += .2;
@@ -646,8 +647,9 @@ function updateAlley() {
     if (w.open > 0) {
       if (--w.open === 0) w.cool = 60;
       w.age = (w.age || 0) + 1;
-      // the room only counts once the window has been visibly lit for half a second
-      if (w.open > 0 && w.age >= WIN_SHOWN && overlap(catBox(), w)) { enterRoom(w.type, w); return; }
+      // the room starts only when the cat LANDS on the sill of a window that has visibly been lit for half a second;
+      // flying past or through the window doesn't count
+      if (w.open > 0 && w.age >= WIN_SHOWN && cat.landed && cat.plat === w.sill) { enterRoom(w.type, w); return; }
     } else if (w.cool > 0) w.cool--;
   }
 

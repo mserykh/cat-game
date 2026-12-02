@@ -196,7 +196,7 @@ function makeSprite(rows, pal) {
     });
     return c;
   };
-  return { w, h, r: mk(false), l: mk(true) };
+  return { w, h, rows, pal, r: mk(false), l: mk(true) };
 }
 const CAT_PAL = { o: '#f39c3d', d: '#c46e1c', b: '#ffe2b8', e: '#2b1d14', n: '#ff8fb1' };
 const catTop = [
@@ -494,12 +494,27 @@ function updateCat(plats, floorY) {
   if (c.onGround && c.vx) c.anim += .2;
   c.x = clamp(c.x, -2, W - CAT_W + 2);
 }
+function catSprite() {
+  if (!cat.onGround) return SPR.catJump;
+  if (cat.vx) return ((cat.anim | 0) % 2) ? SPR.catWalkA : SPR.catWalkB;
+  return SPR.catStand;
+}
 function drawCat() {
   if (cat.inv > 0 && (S.t >> 2) % 2) return;
-  let s = SPR.catStand;
-  if (!cat.onGround) s = SPR.catJump;
-  else if (cat.vx) s = ((cat.anim | 0) % 2) ? SPR.catWalkA : SPR.catWalkB;
-  spr(s, cat.x, cat.y, cat.face);
+  spr(catSprite(), cat.x, cat.y, cat.face);
+}
+// pixel-exact: does any visible pixel of the cat (as drawn) fall inside rect r?
+function catHitsRect(r) {
+  const s = catSprite(), cx = Math.round(cat.x), cy = Math.round(cat.y);
+  for (let y = 0; y < s.h; y++) {
+    const py = cy + y; if (py < r.y || py >= r.y + r.h) continue;
+    const row = s.rows[y];
+    for (let x = 0; x < s.w; x++) {
+      if (!s.pal[row[cat.face >= 0 ? x : s.w - 1 - x]]) continue;
+      const px = cx + x; if (px >= r.x && px < r.x + r.w) return true;
+    }
+  }
+  return false;
 }
 
 function hurt(msg) {
@@ -558,7 +573,7 @@ function updateAlley() {
   for (const p of S.pots) {
     if (p.t > 0) { p.t--; continue; }
     p.vy = Math.min(p.vy + .22, 5); p.y += p.vy;
-    if (p.y - p.y0 > 10 && cat.inv <= 0 && overlap(catBox(), { x: p.x, y: p.y, w: 6, h: 6 })) { p.dead = true; hurt('БУМ!'); }
+    if (p.y - p.y0 > 10 && cat.inv <= 0 && catHitsRect({ x: Math.round(p.x), y: Math.round(p.y) + 2, w: 7, h: 4 })) { p.dead = true; hurt('БУМ!'); }
     if (p.y > GROUND - 6) { p.dead = true; burst(p.x + 3, GROUND - 3, '#c0623a', 8); burst(p.x + 3, GROUND - 3, '#5bbf6a', 4); sfx.crash(); }
   }
   S.pots = S.pots.filter(p => !p.dead);
@@ -991,7 +1006,7 @@ const pauseBtn = document.getElementById('pauseBtn'), muteBtn = document.getElem
 pauseBtn.addEventListener('click', () => { ac(); togglePause(); pauseBtn.blur(); });
 muteBtn.addEventListener('click', () => { ac(); toggleMute(); muteBtn.blur(); });
 muteBtn.textContent = muted ? 'Звук выкл' : 'Звук вкл';
-if (params.has('debug')) window.__wa = { S, cat, windows, DIFFS, setDiff, CANS, enterRoom: t => enterRoom(t, windows[0]), get room() { return room; } };
+if (params.has('debug')) window.__wa = { S, cat, windows, DIFFS, setDiff, CANS, catHitsRect, enterRoom: t => enterRoom(t, windows[0]), get room() { return room; } };
 })();
 </script>
 </body>

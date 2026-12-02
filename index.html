@@ -134,6 +134,7 @@ const sfx = {
   grumble() { tone(170, .12, 'sawtooth', .04, 0, 40); tone(150, .22, 'sawtooth', .04, .13, -50); },
   rain()  { noise(.8, .035); },
   splat() { noise(.15, .05); tone(140, .12, 'triangle', .04, 0, -60); },
+  yum()   { [659, 784, 988, 1318].forEach((f, i) => tone(f, .07, 'square', .04, i * .05)); },
   meow()  { tone(520, .08, 'triangle', .045, 0, 260); tone(780, .2, 'triangle', .045, .08, -380); },
   rattle() { tone(260 + Math.random() * 80, .03, 'square', .018); },
   select() { tone(520, .05, 'square', .03); tone(780, .06, 'square', .03, .04); }
@@ -231,6 +232,13 @@ SPR.dogB = makeSprite([...dogTop, '...DD.D....DD.D.....', '...d...d...d...d....'
 const DOG2_PAL = { D: '#6a6372', d: '#3a3440', k: '#f4f0e8', n: '#111', c: '#3a7bd5' };
 SPR.dog2A = makeSprite([...dogTop, '..DD.DD.....DD.DD...', '..d...d.....d...d...'], DOG2_PAL);
 SPR.dog2B = makeSprite([...dogTop, '...DD.D....DD.D.....', '...d...d...d...d....'], DOG2_PAL);
+// super prize in the kitchen: a sausage on the top shelf
+SPR.sausage = makeSprite([
+  '...hhhhhhhh...',
+  '.eshhhhhhhhse.',
+  'kssssssssssssk',
+  'esssssssssssse',
+  '.eessssssssee.'], { s: '#c4503a', h: '#f0907a', e: '#8a2f24', k: '#e9e2d0' });
 SPR.mouse = makeSprite([
   '.....pg..',
   '..gggggkg',
@@ -783,6 +791,8 @@ function enterRoom(type, win) {
   if (type === 'mice') {
     room.plats = [{ x: 118, y: 150, w: 84, kind: 'table' }, { x: 16, y: 118, w: 70, kind: 'shelf' },
                   { x: 232, y: 116, w: 72, kind: 'shelf' }, { x: 128, y: 84, w: 64, kind: 'shelf' }];
+    const top = room.plats.reduce((a, p) => p.y < a.y ? p : a);
+    room.treat = { x: top.x + top.w - 22, y: top.y - 7, got: false };
     if (df.jamJars) { room.jam = { timer: 150, jar: null, puddles: [] }; for (const p of room.plats) p.jarGone = false; }
   } else if (type === 'yarn') {
     room.plats = [{ x: 30, y: 154, w: 84, kind: 'couch' }, { x: 140, y: 136, w: 36, kind: 'table' },
@@ -836,6 +846,12 @@ function updateRoom() {
       if (!m.dead && overlap(cb, { x: m.x, y: m.y, w: 9, h: 4 })) { m.dead = true; got(m.x + 4, m.y, '#c9c2d6'); }
     }
     if (R.jam) updateJam(R, cb);
+    const tr = R.treat;
+    if (tr && !tr.got && overlap(cb, { x: tr.x - 2, y: tr.y - 2, w: 18, h: 9 })) {
+      tr.got = true; S.score += TREAT_PTS; sfx.yum();
+      burst(tr.x + 6, tr.y, '#ffd36b', 14); burst(tr.x + 6, tr.y, '#c4503a', 8);
+      floater(tr.x + 6, tr.y - 10, 'ВКУСНО! +' + TREAT_PTS, '#ffd36b');
+    }
   } else if (R.type === 'yarn') {
     if (--R.spawn <= 0 && R.items.length < 2) {
       R.items.push({ x: rnd(40, 280), y: 26, vx: (Math.random() < .5 ? -1 : 1) * rnd(.6, 1.2), vy: 0, r: 4, col: pick(YARN_COLS) });
@@ -943,11 +959,15 @@ function drawRoomBg(type, quiet) {
   ctx.fillStyle = '#62402a'; for (let y = ROOM_FLOOR + 5; y < H; y += 6) for (let x = (y % 12) * 2; x < W; x += 30) ctx.fillRect(x, y, 1, 6);
 }
 // jam jars (normal mode, kitchen): a jar on a shelf wobbles, falls, and leaves a sticky puddle on the floor
+const JAR_W = 9, JAR_H = 11, TREAT_PTS = 500;
 function drawJar(x, y) {
   x = Math.round(x); y = Math.round(y);
-  ctx.fillStyle = '#e9e2d0'; ctx.fillRect(x, y, 6, 6);
-  ctx.fillStyle = '#b8243c'; ctx.fillRect(x + 1, y + 2, 4, 3);
-  ctx.fillStyle = '#d0533f'; ctx.fillRect(x, y, 6, 2);
+  ctx.fillStyle = '#e9e2d0'; ctx.fillRect(x, y + 3, JAR_W, JAR_H - 3);           // glass
+  ctx.fillStyle = '#b8243c'; ctx.fillRect(x + 1, y + 5, JAR_W - 2, JAR_H - 6);    // jam
+  ctx.fillStyle = '#e85a78'; ctx.fillRect(x + 2, y + 6, 1, 3);                    // shine
+  ctx.fillStyle = '#f3e6c0'; ctx.fillRect(x + 1, y + 7, JAR_W - 2, 2);            // label
+  ctx.fillStyle = '#d0533f'; ctx.fillRect(x - 1, y, JAR_W + 2, 3);                // lid
+  ctx.fillStyle = '#f08070'; ctx.fillRect(x - 1, y, JAR_W + 2, 1);
 }
 function updateJam(R, cb) {
   const J = R.jam;
@@ -955,7 +975,7 @@ function updateJam(R, cb) {
     const shelves = R.plats.filter(p => p.kind === 'shelf' && !p.jarGone);
     if (shelves.length) {
       const p = pick(shelves);
-      p.jarGone = true; J.jar = { p, x: p.x + 10, y: p.y - 6, vy: 0, state: 'wobble', t: 42 };
+      p.jarGone = true; J.jar = { p, x: p.x + 8, y: p.y - JAR_H, vy: 0, state: 'wobble', t: 42 };
     }
     J.timer = Math.max(140, 260 - S.level * 15) + rnd(0, 90);
   }
@@ -964,13 +984,14 @@ function updateJam(R, cb) {
     if (j.state === 'wobble') { if (j.t % 8 === 0) sfx.rattle(); if (--j.t <= 0) j.state = 'fall'; }
     else {
       j.vy = Math.min(j.vy + .25, 5); j.y += j.vy;
-      if (cat.knock <= 0 && overlap(cb, { x: j.x, y: j.y, w: 6, h: 6 })) {
-        sfx.clang(); cat.vy = -3; cat.vx = (cat.x + 8 < j.x + 3 ? -1 : 1) * 1.6; cat.knock = 20;
+      if (cat.knock <= 0 && overlap(cb, { x: j.x, y: j.y, w: JAR_W, h: JAR_H })) {
+        sfx.clang(); cat.vy = -3; cat.vx = (cat.x + 8 < j.x + JAR_W / 2 ? -1 : 1) * 1.6; cat.knock = 20;
         R.t = Math.max(1, R.t - DIFF().vacSec * 60); floater(cat.x + 8, cat.y - 8, '-' + DIFF().vacSec + ' СЕК', '#ff8f8f');
       }
-      if (j.y + 6 >= ROOM_FLOOR) {
-        sfx.splat(); burst(j.x + 3, ROOM_FLOOR - 2, '#b8243c', 10); burst(j.x + 3, ROOM_FLOOR - 2, '#e9e2d0', 4);
-        J.puddles.push({ x: clamp(j.x + 3 - 13, 0, W - 26), w: 26, life: 420, p: j.p });
+      if (j.y + JAR_H >= ROOM_FLOOR) {
+        const cx = j.x + JAR_W / 2;
+        sfx.splat(); burst(cx, ROOM_FLOOR - 2, '#b8243c', 14); burst(cx, ROOM_FLOOR - 2, '#e9e2d0', 6);
+        J.puddles.push({ x: clamp(Math.round(cx - 16), 0, W - 32), w: 32, life: 420, p: j.p });
         J.jar = null;
       }
     }
@@ -991,7 +1012,7 @@ function drawPlat(p) {
   } else if (p.kind === 'shelf') {
     ctx.fillStyle = '#6b4430'; ctx.fillRect(x + 6, y + 3, 2, 5); ctx.fillRect(x + w - 8, y + 3, 2, 5);
     ctx.fillStyle = '#a06c42'; ctx.fillRect(x, y, w, 3);
-    if (!p.jarGone) drawJar(x + 10, y - 6);
+    if (!p.jarGone) drawJar(x + 8, y - JAR_H);
   } else if (p.kind === 'couch') {
     ctx.fillStyle = '#8f3a5e'; ctx.fillRect(x, y, w, ROOM_FLOOR - y - 3);
     ctx.fillStyle = '#b14f78'; ctx.fillRect(x, y, w, 4);
@@ -1014,6 +1035,15 @@ function renderRoom() {
   drawRoomBg(R.type);
   for (const p of R.plats) drawPlat(p);
   if (R.type === 'mice') for (const m of R.items) spr(SPR.mouse, m.x, m.y, m.dir);
+  if (R.treat && !R.treat.got) {
+    const tr = R.treat, by = Math.round(Math.sin(S.t * .1) * 1);
+    ctx.fillStyle = '#f4f0e8'; ctx.fillRect(tr.x - 2, tr.y + 5, 18, 1); ctx.fillStyle = '#c9c2d6'; ctx.fillRect(tr.x, tr.y + 6, 14, 1);
+    spr(SPR.sausage, tr.x, tr.y + by, 1);
+    // sparkles so it reads as a special prize
+    ctx.fillStyle = '#fff6c8';
+    const k = (S.t >> 3) % 4, sx = [tr.x - 4, tr.x + 17, tr.x + 7, tr.x + 13][k], sy = [tr.y - 3, tr.y - 1, tr.y - 6, tr.y + 2][k];
+    ctx.fillRect(sx, sy - 1, 1, 3); ctx.fillRect(sx - 1, sy, 3, 1);
+  }
   if (R.jam) {
     const J = R.jam;
     for (const q of J.puddles) {

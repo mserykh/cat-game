@@ -8,7 +8,7 @@
 
 ## English
 
-A small pixel-art browser game made as a birthday gift. A cat runs around a night yard and jumps into glowing windows. Each room has a mini-game: catch mice, collect balls of yarn, or find the hidden presents. The surprise room ends with a birthday greeting.
+A small pixel-art browser game made as a birthday gift. A cat runs around a night yard and jumps into glowing windows. Each room has a mini-game: catch mice, collect balls of yarn, or find the hidden presents. The surprise room ends with a birthday greeting. In the kitchen, a sausage on the top shelf is a super prize worth 500 points.
 
 Watch out for the dog in the yard and for falling flowerpots. You have 9 lives.
 
@@ -59,7 +59,7 @@ It's a single file with no build step. Just open `index.html` in a browser.
 
 ## Русский
 
-Небольшая пиксельная браузерная игра-подарок на день рождения. Кошка бегает по ночному двору и запрыгивает в светящиеся окна. В каждой комнате мини-игра: поймать мышей, собрать клубки или найти спрятанные подарки. Комната-сюрприз заканчивается поздравлением.
+Небольшая пиксельная браузерная игра-подарок на день рождения. Кошка бегает по ночному двору и запрыгивает в светящиеся окна. В каждой комнате мини-игра: поймать мышей, собрать клубки или найти спрятанные подарки. Комната-сюрприз заканчивается поздравлением. На кухне на самой верхней полке лежит сосиска: это суперприз на 500 очков.
 
 Во дворе берегись собаки и падающих цветочных горшков. У кошки 9 жизней.
 

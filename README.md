@@ -33,7 +33,7 @@ So for her birthday I made this browser game based on that memory. **Cat Yard** 
 
 Choose on the title screen:
 - **Easy**: catch only 3 mice and 2 balls of yarn, more time in rooms, a slower dog, fewer flowerpots, windows stay open longer.
-- **Normal**: the classic game, which gets harder with each level. Stray cats pop out of the trash cans with the lid on their heads and knock your cat off. A flowerpot whizzing right past scares the cat and it falls down too.
+- **Normal**: the classic game, which gets harder with each level. Stray cats pop out of the trash cans with the lid on their heads and knock your cat off. A flowerpot whizzing right past scares the cat and it falls down too. Grandma and Grandpa look out of the dark windows and shoo the cat off the sill, and that costs a life.
 
 Each difficulty has its own high score.
 
@@ -84,7 +84,7 @@ It's a single file with no build step. Just open `index.html` in a browser.
 
 Выбирается на заставке:
 - **Лёгкий**: поймать всего 3 мышки и 2 клубка, больше времени в комнатах, собака медленнее, горшки падают реже, окна горят дольше.
-- **Обычный**: классическая игра, которая усложняется с каждым уровнем. Из мусорных баков высовываются бродячие коты с крышкой на голове и сбрасывают кошку вниз. Горшок, пролетевший совсем рядом, тоже пугает кошку, и она падает.
+- **Обычный**: классическая игра, которая усложняется с каждым уровнем. Из мусорных баков высовываются бродячие коты с крышкой на голове и сбрасывают кошку вниз. Горшок, пролетевший совсем рядом, тоже пугает кошку, и она падает. Из тёмных окон выглядывают бабушка и дедушка и прогоняют кошку с подоконника, а это минус жизнь.
 
 Рекорд у каждой сложности свой.
 

@@ -131,6 +131,7 @@ const sfx = {
   win()   { [523, 659, 784, 1046].forEach((f, i) => tone(f, .14, 'square', .04, i * .09)); },
   fail()  { [392, 330, 262].forEach((f, i) => tone(f, .16, 'triangle', .05, i * .14)); },
   bzzt()  { tone(90, .25, 'sawtooth', .05); },
+  grumble() { tone(170, .12, 'sawtooth', .04, 0, 40); tone(150, .22, 'sawtooth', .04, .13, -50); },
   meow()  { tone(520, .08, 'triangle', .045, 0, 260); tone(780, .2, 'triangle', .045, .08, -380); },
   rattle() { tone(260 + Math.random() * 80, .03, 'square', .018); },
   select() { tone(520, .05, 'square', .03); tone(780, .06, 'square', .03, .04); }
@@ -245,6 +246,31 @@ const STRAY_ROWS = [
   'oooonnoooo',
   '.oooooooo.'];
 SPR.strays = ['#8a8fa0', '#2e2838', '#ece6f2'].map(o => makeSprite(STRAY_ROWS, { o, y: '#c8ff5a', k: '#111', n: '#ff8fb1' }));
+const OLD_PAL = { h: '#d8d4e0', s: '#f0c09a', g: '#2a1838', w: '#bfe6ff', m: '#9a3a3a', c: '#fff3e8', d: '#8a4fb0', b: '#4f7aa0' };
+SPR.granny = makeSprite([
+  '....hhhh....',
+  '...hhhhhh...',
+  '..hhhhhhhh..',
+  '..hggssggh..',
+  '..gwgssgwg..',
+  '..ssssssss..',
+  '..sssmmsss..',
+  '...ssssss...',
+  '..cccccccc..',
+  '.dddddddddd.',
+  'dddddddddddd'], OLD_PAL);
+SPR.grandpa = makeSprite([
+  '...ssssss...',
+  '..ssssssss..',
+  '.hggssssggh.',
+  '.hgwgssgwgh.',
+  '.hssssssssh.',
+  '..shhhhhhs..',
+  '...ssmmss...',
+  '....ssss....',
+  '..cccccccc..',
+  '.bbbbbbbbbb.',
+  'bbbbbbbbbbbb'], OLD_PAL);
 const CAT_W = 16, CAT_H = 9;
 
 /* ---------- drawing helpers ---------- */
@@ -298,7 +324,7 @@ for (const y of WROWS) for (const x of WCOLS) windows.push({ x, y, w: WW, h: WH,
 const CANS = [{ x: 34, w: 20, h: 22 }, { x: 98, w: 20, h: 30 }, { x: 156, w: 20, h: 16 }, { x: 212, w: 20, h: 26 }, { x: 272, w: 20, h: 30 }];
 const ALLEY_PLATS = [{ x: 0, y: FENCE_TOP, w: W, kind: 'fence' }];
 for (const c of CANS) { c.plat = { x: c.x - 2, y: GROUND - c.h, w: c.w + 4, kind: 'can' }; ALLEY_PLATS.push(c.plat); }
-for (const w of windows) ALLEY_PLATS.push({ x: w.x - 4, y: w.y + w.h, w: w.w + 8, kind: 'sill' });
+for (const w of windows) { w.sill = { x: w.x - 4, y: w.y + w.h, w: w.w + 8, kind: 'sill' }; ALLEY_PLATS.push(w.sill); }
 
 // pre-render static alley background
 const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
@@ -402,7 +428,58 @@ function alleyPlats() {
   return cc ? ALLEY_PLATS.filter(p => p !== cc.c.plat) : ALLEY_PLATS;
 }
 
+// grandma / grandpa look out of a dark window (normal mode): curtains twitch, then they shoo the cat off the sill
+const GR_TELL = 30, GR_SHOW = 100, GR_END = GR_TELL + GR_SHOW;
+function updateGranny() {
+  const g = S.granny;
+  if (!g) {
+    if (!DIFF().grannies || --S.grannyTimer > 0) return;
+    const free = windows.filter(w => w.open <= 0);
+    if (!free.length) return;
+    const mine = free.find(w => cat.plat === w.sill);
+    S.granny = { w: mine && Math.random() < .5 ? mine : pick(free), t: 0, who: Math.random() < .5 ? 'granny' : 'grandpa', hit: false };
+    return;
+  }
+  g.t++;
+  if (g.t === GR_TELL) sfx.grumble();
+  if (g.t >= GR_TELL && !g.hit && cat.inv <= 0 && cat.plat === g.w.sill) {
+    g.hit = true;
+    hurt('КЫШ!', g.w.x + g.w.w / 2);
+  }
+  if (g.t >= GR_END) {
+    S.granny = null;
+    S.grannyTimer = Math.max(120, 300 - S.level * 25) + rnd(0, 120);
+  }
+}
+function drawGrannyWindow(w, g) {
+  const { x, y } = w;
+  ctx.fillStyle = '#1f1424'; ctx.fillRect(x - 2, y - 2, w.w + 4, w.h + 4);
+  if (g.t < GR_TELL) {
+    // dark window, a lamp switched on inside, curtains twitching
+    const j = (g.t >> 2) % 2 ? 1 : -1;
+    ctx.fillStyle = '#3a2a58'; ctx.fillRect(x, y, w.w, w.h);
+    ctx.fillStyle = '#6d3554'; ctx.fillRect(x, y, 7 + j, w.h); ctx.fillRect(x + w.w - 7 + j, y, 7 - j, w.h);
+    ctx.fillStyle = '#1f1424'; ctx.fillRect(x + w.w / 2 - 1, y, 2, w.h); ctx.fillRect(x, y + w.h / 2 - 1, w.w, 2);
+  } else {
+    // window thrown open: dim room, curtains pulled aside, grandma/grandpa shaking a fist
+    const k = g.t - GR_TELL, rise = Math.max(0, 6 - k);
+    ctx.fillStyle = '#5a3a4a'; ctx.fillRect(x, y, w.w, w.h);
+    ctx.fillStyle = '#6b4458'; ctx.fillRect(x, y, w.w, 3);
+    ctx.fillStyle = '#6d3554'; ctx.fillRect(x, y, 5, w.h); ctx.fillRect(x + w.w - 5, y, 5, w.h);
+    const sp = SPR[g.who], px = x + w.w / 2 - sp.w / 2, py = y + w.h - sp.h + rise;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w.w, w.h); ctx.clip();
+    spr(sp, px, py, 1);
+    const fy = py + 3 + Math.round(Math.sin(S.t * .5) * 2);
+    ctx.fillStyle = '#f0c09a'; ctx.fillRect(px + sp.w + 1, fy, 3, 3);
+    ctx.fillStyle = g.who === 'granny' ? '#8a4fb0' : '#4f7aa0'; ctx.fillRect(px + sp.w + 1, fy + 3, 2, 6);
+    ctx.restore();
+  }
+  ctx.fillStyle = '#a8846a'; ctx.fillRect(x - 4, y + w.h, w.w + 8, 3);
+  ctx.fillStyle = '#6e5442'; ctx.fillRect(x - 4, y + w.h + 3, w.w + 8, 1);
+}
+
 function drawWindow(w, deco) {
+  if (deco === undefined && S.granny && S.granny.w === w) return drawGrannyWindow(w, S.granny);
   const { x, y } = w, lit = deco !== undefined ? deco : w.open > 0;
   if (lit) {
     ctx.fillStyle = 'rgba(255,200,90,.13)'; ctx.fillRect(x - 6, y - 6, w.w + 12, w.h + 12);
@@ -427,9 +504,9 @@ function drawWindow(w, deco) {
 /* ---------- difficulty ---------- */
 const DIFFS = {
   easy:   { label: 'ЛЁГКИЙ',  tag: 'ЛЁГ',  tagCol: '#7be08a', timeMul: 1.6, timeDrop: 0, timeDropMax: 0,
-            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 } },
+            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 }, grannies: false },
   normal: { label: 'ОБЫЧНЫЙ', tag: 'ОБЫЧ', tagCol: '#cfc0e0', timeMul: 1,   timeDrop: 2, timeDropMax: 8,
-            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true }
+            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true, grannies: true }
 };
 const DIFF_ORDER = ['easy', 'normal'];
 const DIFF_BTNS = { easy: { x: 76, y: 86, w: 80, h: 16 }, normal: { x: 164, y: 86, w: 80, h: 16 } };
@@ -440,7 +517,7 @@ const DIFF = () => DIFFS[S.diff];
 /* ---------- state ---------- */
 const S = { mode: 'title', t: 0, modeT: 0, score: 0, hi: 0, diff: DIFFS[store.get('wa-diff', 'easy')] ? store.get('wa-diff', 'easy') : 'easy', lives: 9, level: 1, roomsDone: 0,
   dog: { x: 340, dir: -1, anim: 0, chasing: false }, pots: [], parts: [], floaters: [], confetti: [],
-  winTimer: 60, potTimer: 360, canCat: null, canTimer: 300, flash: 0, shake: 0, prevMode: null };
+  winTimer: 60, potTimer: 360, canCat: null, canTimer: 300, granny: null, grannyTimer: 240, flash: 0, shake: 0, prevMode: null };
 S.hi = loadHi(S.diff);
 function setDiff(d) {
   if (!DIFFS[d] || d === S.diff) return;
@@ -460,7 +537,7 @@ function catBox() { return { x: cat.x + 2, y: cat.y, w: 12, h: CAT_H }; }
 function nextRoomType() { return ['mice', 'yarn', 'party'][S.roomsDone % 3]; }
 
 function newGame() {
-  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, canCat: null, canTimer: 180, flash: 14 });
+  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, canCat: null, canTimer: 180, granny: null, grannyTimer: 240, flash: 14 });
   S.dog = { x: 340, dir: -1, anim: 0, chasing: false };
   for (const w of windows) { w.open = 0; w.cool = 0; }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, face: 1, inv: 120, knock: 0, drop: 0 });
@@ -519,26 +596,33 @@ function catHitsRect(r) {
   return false;
 }
 
-function hurt(msg) {
+// fallFrom: x of what scared the cat; then it falls down instead of respawning at the start
+function hurt(msg, fallFrom) {
   if (cat.inv > 0) return;
   S.lives--; sfx.hurt(); S.shake = 10;
   burst(cat.x + 8, cat.y + 4, '#f39c3d', 14); floater(cat.x + 8, cat.y - 8, msg, '#ff8f8f');
   if (S.lives <= 0) { S.hi = Math.max(S.hi, S.score); saveHi(); setMode('gameover'); return; }
+  if (fallFrom !== undefined) {
+    const dir = cat.x + CAT_W / 2 < fallFrom ? -1 : 1;
+    Object.assign(cat, { vy: -2.5, vx: dir * 1.4, knock: 30, drop: 60, inv: 120, onGround: false, plat: null, coyote: 0 });
+    return;
+  }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, inv: 120, knock: 0 });
-  S.dog.x = 340; S.dog.dir = -1; S.pots = []; S.canCat = null; S.canTimer = 150;
+  S.dog.x = 340; S.dog.dir = -1; S.pots = []; S.canCat = null; S.canTimer = 150; S.granny = null; S.grannyTimer = 150;
 }
 
 /* ---------- alley ---------- */
 function updateAlley() {
   const lvl = S.level;
   updateCanCats();
+  updateGranny();
   updateCat(alleyPlats(), GROUND);
   if (cat.inv > 0) cat.inv--;
 
   // windows open and close
   if (--S.winTimer <= 0) {
     const openN = windows.filter(w => w.open > 0).length;
-    const closed = windows.filter(w => w.open <= 0 && w.cool <= 0);
+    const closed = windows.filter(w => w.open <= 0 && w.cool <= 0 && !(S.granny && S.granny.w === w));
     if (openN < 2 && closed.length) {
       const w = pick(closed); w.open = Math.round(Math.max(160, 340 - lvl * 25) * DIFF().winMul); w.type = nextRoomType(); sfx.open();
     }
@@ -716,7 +800,7 @@ function returnToAlley() {
   const w = room && room.win;
   if (w) { w.open = 0; w.cool = 120; Object.assign(cat, { x: w.x + w.w / 2 - 8, y: w.y + w.h - CAT_H }); }
   Object.assign(cat, { vx: 0, vy: 0, inv: 90, knock: 0 });
-  S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90; S.canCat = null; S.canTimer = 150;
+  S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90; S.canCat = null; S.canTimer = 150; S.granny = null; S.grannyTimer = 180;
   const nl = 1 + Math.floor(S.roomsDone / 2);
   if (nl > S.level) { S.level = nl; floater(W / 2, 100, 'УРОВЕНЬ ' + nl); }
   S.hi = Math.max(S.hi, S.score); saveHi();

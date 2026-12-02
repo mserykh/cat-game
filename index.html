@@ -521,7 +521,7 @@ const DIFF = () => DIFFS[S.diff];
 /* ---------- state ---------- */
 const S = { mode: 'title', t: 0, modeT: 0, score: 0, hi: 0, diff: DIFFS[store.get('wa-diff', 'easy')] ? store.get('wa-diff', 'easy') : 'easy', lives: 9, level: 1, roomsDone: 0,
   dog: { x: 340, dir: -1, anim: 0, chasing: false }, pots: [], parts: [], floaters: [], confetti: [],
-  winTimer: 60, potTimer: 360, canCat: null, canTimer: 300, granny: null, grannyTimer: 240, dog2: null, rain: 0, rainTimer: 900, flash: 0, shake: 0, prevMode: null };
+  winTimer: 60, potTimer: 360, canCat: null, canTimer: 300, granny: null, grannyTimer: 240, dog2: null, rain: 0, rainTimer: 480, flash: 0, shake: 0, prevMode: null };
 S.hi = loadHi(S.diff);
 function setDiff(d) {
   if (!DIFFS[d] || d === S.diff) return;
@@ -541,7 +541,7 @@ function catBox() { return { x: cat.x + 2, y: cat.y, w: 12, h: CAT_H }; }
 function nextRoomType() { return ['mice', 'yarn', 'party'][S.roomsDone % 3]; }
 
 function newGame() {
-  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, canCat: null, canTimer: 180, granny: null, grannyTimer: 240, dog2: null, rain: 0, rainTimer: 900, flash: 14 });
+  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, canCat: null, canTimer: 180, granny: null, grannyTimer: 240, dog2: null, rain: 0, rainTimer: 480, flash: 14 });
   S.dog = { x: 340, dir: -1, anim: 0, chasing: false };
   for (const w of windows) { w.open = 0; w.cool = 0; }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, face: 1, inv: 120, knock: 0, drop: 0 });
@@ -690,10 +690,10 @@ function updateDog(d, chaseMul, walkMul) {
 }
 
 // rain (normal mode): window sills get slippery, a cat standing on one too long slides off
-const RAIN_LEN = 600;
+const RAIN_LEN = 720;
 function updateRain() {
   if (!DIFF().rain) return;
-  if (S.rain > 0) { if (--S.rain === 0) S.rainTimer = 900 + rnd(0, 600); }
+  if (S.rain > 0) { if (--S.rain === 0) S.rainTimer = 720 + rnd(0, 480); }
   else if (--S.rainTimer <= 0) { S.rain = RAIN_LEN; floater(W / 2, 30, 'ДОЖДЬ!', '#8fd0ff'); sfx.rain(); }
   if (S.rain > 0 && cat.onGround && cat.plat && cat.plat.kind === 'sill' && cat.knock <= 0) {
     if (cat.wetPlat !== cat.plat) { cat.wetPlat = cat.plat; cat.wetT = 0; }
@@ -707,14 +707,22 @@ function updateRain() {
 function drawRain() {
   if (!(S.rain > 0)) return;
   const a = Math.min(1, (RAIN_LEN - S.rain) / 60, S.rain / 60);
-  ctx.fillStyle = `rgba(20,30,70,${.22 * a})`; ctx.fillRect(0, 14, W, H - 14);
-  ctx.fillStyle = `rgba(140,200,255,${.75 * a})`;
-  for (const w of windows) ctx.fillRect(w.sill.x, w.sill.y, w.sill.w, 1);
-  ctx.fillStyle = `rgba(170,210,255,${.55 * a})`;
-  for (let i = 0; i < 80; i++) {
-    const x = (i * 53 + S.t * 2) % (W + 40) - 20, y = (i * 37 + S.t * 7) % (H - 14) + 14;
-    ctx.fillRect(x, y, 1, 2); ctx.fillRect(x - 1, y + 2, 1, 2);
+  ctx.fillStyle = `rgba(15,25,70,${.35 * a})`; ctx.fillRect(0, 14, W, H - 14);
+  // wet, shiny sills
+  ctx.fillStyle = `rgba(150,210,255,${.95 * a})`;
+  for (const w of windows) { ctx.fillRect(w.sill.x, w.sill.y, w.sill.w, 1); ctx.fillRect(w.sill.x + ((S.t >> 2) % w.sill.w), w.sill.y + 1, 2, 1); }
+  // slanted streaks, two layers
+  for (let layer = 0; layer < 2; layer++) {
+    ctx.fillStyle = layer ? `rgba(200,230,255,${.9 * a})` : `rgba(150,190,240,${.6 * a})`;
+    const n = layer ? 70 : 110, sp = layer ? 9 : 6;
+    for (let i = 0; i < n; i++) {
+      const x = (i * 53 + layer * 17 + S.t * (sp / 3)) % (W + 40) - 20, y = (i * 37 + layer * 91 + S.t * sp) % (H - 14) + 14;
+      for (let k = 0; k < (layer ? 4 : 3); k++) ctx.fillRect(x - k, y + k * 2, 1, 2);
+    }
   }
+  // splashes on the ground
+  ctx.fillStyle = `rgba(200,230,255,${.8 * a})`;
+  for (let i = 0; i < 12; i++) { const x = (i * 71 + S.t * 3) % W; if ((S.t + i * 5) % 12 < 4) ctx.fillRect(x, GROUND - 1, 3, 1); }
 }
 
 function drawPot(p) {

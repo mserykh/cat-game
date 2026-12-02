@@ -370,11 +370,13 @@ function drawCans() {
     ctx.fillStyle = '#4f5b72'; ctx.fillRect(lx + c.w / 2 + 2 - 3, ly - 2, 6, 2);
   }
 }
-function knockOffCan(c) {
-  const dir = cat.x + CAT_W / 2 < c.x + c.w / 2 ? -1 : 1;
+// knock the cat off whatever it stands on, away from the thing at x; it falls to the ground
+function knockDown(fromX, msg, fx, fy) {
+  const dir = cat.x + CAT_W / 2 < fromX ? -1 : 1;
   Object.assign(cat, { vy: -3.2, vx: dir * 1.6, knock: 30, drop: 30, onGround: false, plat: null, coyote: 0 });
-  sfx.meow(); floater(c.x + c.w / 2, GROUND - c.h - 18, 'МЯУ!', '#e8d8f0');
+  sfx.meow(); floater(fx, fy, msg, '#e8d8f0');
 }
+function knockOffCan(c) { knockDown(c.x + c.w / 2, 'МЯУ!', c.x + c.w / 2, GROUND - c.h - 18); }
 function updateCanCats() {
   const cc = S.canCat;
   if (!cc) {
@@ -425,9 +427,9 @@ function drawWindow(w, deco) {
 /* ---------- difficulty ---------- */
 const DIFFS = {
   easy:   { label: 'ЛЁГКИЙ',  tag: 'ЛЁГ',  tagCol: '#7be08a', timeMul: 1.6, timeDrop: 0, timeDropMax: 0,
-            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false },
+            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false },
   normal: { label: 'ОБЫЧНЫЙ', tag: 'ОБЫЧ', tagCol: '#cfc0e0', timeMul: 1,   timeDrop: 2, timeDropMax: 8,
-            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true }
+            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true }
 };
 const DIFF_ORDER = ['easy', 'normal'];
 const DIFF_BTNS = { easy: { x: 76, y: 86, w: 80, h: 16 }, normal: { x: 164, y: 86, w: 80, h: 16 } };
@@ -573,7 +575,14 @@ function updateAlley() {
   for (const p of S.pots) {
     if (p.t > 0) { p.t--; continue; }
     p.vy = Math.min(p.vy + .22, 5); p.y += p.vy;
-    if (p.y - p.y0 > 10 && cat.inv <= 0 && catHitsRect({ x: Math.round(p.x), y: Math.round(p.y) + 2, w: 7, h: 4 })) { p.dead = true; hurt('БУМ!'); }
+    if (p.y - p.y0 > 10 && cat.inv <= 0) {
+      const px = Math.round(p.x), py = Math.round(p.y) + 2;
+      if (catHitsRect({ x: px, y: py, w: 7, h: 4 })) { p.dead = true; hurt('БУМ!'); }
+      // near miss: a pot whizzing right past scares the cat off its perch (normal mode)
+      else if (DIFF().potBrush && !p.brushed && cat.y + CAT_H < GROUND - 1 && catHitsRect({ x: px - 5, y: py, w: 17, h: 4 }) && !catHitsRect({ x: px, y: py, w: 7, h: H })) {
+        p.brushed = true; knockDown(p.x + 3, 'ОЙ!', cat.x + 8, cat.y - 8);
+      }
+    }
     if (p.y > GROUND - 6) { p.dead = true; burst(p.x + 3, GROUND - 3, '#c0623a', 8); burst(p.x + 3, GROUND - 3, '#5bbf6a', 4); sfx.crash(); }
   }
   S.pots = S.pots.filter(p => !p.dead);

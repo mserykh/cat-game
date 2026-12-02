@@ -12,6 +12,14 @@ A small pixel-art browser game made as a birthday gift. A cat runs around a nigh
 
 Watch out for the dog in the yard and for falling flowerpots. You have 9 lives.
 
+### How it started
+
+It all began with a Reels video about **Alley Cat**, the classic game by Bill Williams. It first came out in 1983 for Atari computers, and in 1984 IBM released a version for the IBM PC. That PC version was the one in the video, running on an old Philips monitor. In Alley Cat a cat runs through a night alley, jumps on trash cans and the fence, leaps into open windows and completes tasks in the rooms, while a dog waits below.
+
+The video brought back a memory. Back in the '90s I visited my mom at work, and her boss asked if I wanted to play with the kitty. Mom asked whether it scratches 🤣
+
+So for her birthday I made this browser game based on that memory. **Cat Yard** is inspired by Alley Cat: the code, graphics and music are all new, and the project isn't affiliated with the original's authors.
+
 ### Controls
 
 | | Computer | Phone |
@@ -54,6 +62,14 @@ It's a single file with no build step. Just open `index.html` in a browser.
 Небольшая пиксельная браузерная игра-подарок на день рождения. Кошка бегает по ночному двору и запрыгивает в светящиеся окна. В каждой комнате мини-игра: поймать мышей, собрать клубки или найти спрятанные подарки. Комната-сюрприз заканчивается поздравлением.
 
 Во дворе берегись собаки и падающих цветочных горшков. У кошки 9 жизней.
+
+### Как появилась игра
+
+Всё началось с ролика в Reels про **Alley Cat**. Это классическая игра, которую написал Билл Уильямс. Впервые она вышла в 1983 году на компьютерах Atari, а в 1984-м IBM выпустила версию для IBM PC. Именно её показывали в видео на старом мониторе Philips. В Alley Cat кошка бегает по ночному двору, прыгает по мусорным бакам и забору, запрыгивает в открытые окна и выполняет задания в комнатах, а внизу её поджидает собака.
+
+Я вспомнила, как в 90-х пришла к маме на работу, и её начальник спросил, хочу ли я поиграть с котиком. Мама спросила, не царапается ли он 🤣
+
+На основе этого воспоминания я решила сделать маме на день рождения браузерную игру в подарок. **«Кошачий двор»** сделан по мотивам Alley Cat: код, графика и музыка написаны заново, и проект никак не связан с авторами оригинала.
 
 ### Управление
 

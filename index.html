@@ -81,6 +81,9 @@ const params = new URLSearchParams(location.search);
 if (params.get('name')) CONFIG.name = params.get('name').slice(0, 14);
 if (params.get('from')) CONFIG.from = params.get('from').slice(0, 30);
 if (params.get('msg'))  CONFIG.message = params.get('msg').slice(0, 140);
+// weather in normal mode: snow from November to March, rain the rest of the year (?weather=snow|rain to force)
+const WEATHER = ['snow', 'rain'].includes(params.get('weather')) ? params.get('weather')
+              : [10, 11, 0, 1, 2].includes(new Date().getMonth()) ? 'snow' : 'rain';
 
 /* ---------- basics ---------- */
 const W = 320, H = 200;
@@ -133,6 +136,7 @@ const sfx = {
   bzzt()  { tone(90, .25, 'sawtooth', .05); },
   grumble() { tone(170, .12, 'sawtooth', .04, 0, 40); tone(150, .22, 'sawtooth', .04, .13, -50); },
   rain()  { noise(.8, .035); },
+  snow()  { [1568, 1318, 1175].forEach((f, i) => tone(f, .18, 'triangle', .02, i * .12)); },
   splat() { noise(.15, .05); tone(140, .12, 'triangle', .04, 0, -60); },
   yum()   { [659, 784, 988, 1318].forEach((f, i) => tone(f, .07, 'square', .04, i * .05)); },
   meow()  { tone(520, .08, 'triangle', .045, 0, 260); tone(780, .2, 'triangle', .045, .08, -380); },
@@ -717,7 +721,10 @@ const RAIN_LEN = 720;
 function updateRain() {
   if (!DIFF().rain) return;
   if (S.rain > 0) { if (--S.rain === 0) S.rainTimer = 720 + rnd(0, 480); }
-  else if (--S.rainTimer <= 0) { S.rain = RAIN_LEN; floater(W / 2, 30, 'ДОЖДЬ!', '#8fd0ff'); sfx.rain(); }
+  else if (--S.rainTimer <= 0) {
+    S.rain = RAIN_LEN;
+    if (WEATHER === 'snow') { floater(W / 2, 30, 'СНЕГ!', '#eef4ff'); sfx.snow(); } else { floater(W / 2, 30, 'ДОЖДЬ!', '#8fd0ff'); sfx.rain(); }
+  }
   if (S.rain > 0 && cat.onGround && cat.plat && cat.plat.kind === 'sill' && cat.knock <= 0) {
     if (cat.wetPlat !== cat.plat) { cat.wetPlat = cat.plat; cat.wetT = 0; }
     // slides off straight away, faster and faster, toward the nearer edge
@@ -726,9 +733,28 @@ function updateRain() {
     cat.x += dir * Math.min(1.8, 1 + cat.wetT * .04);
   } else if (!cat.onGround || !cat.plat || cat.plat.kind !== 'sill') { cat.wetPlat = null; cat.wetT = 0; }
 }
+function drawSnow(a) {
+  ctx.fillStyle = `rgba(30,30,70,${.18 * a})`; ctx.fillRect(0, 14, W, H - 14);
+  // snow settles on sills, the fence, can lids and the ground
+  ctx.fillStyle = `rgba(238,244,255,${.95 * a})`;
+  for (const w of windows) { ctx.fillRect(w.sill.x, w.sill.y - 1, w.sill.w, 2); ctx.fillRect(w.sill.x + 6, w.sill.y - 2, w.sill.w - 14, 1); }
+  ctx.fillRect(0, FENCE_TOP - 1, W, 2);
+  for (const c of CANS) ctx.fillRect(c.x - 2, GROUND - c.h - 1, c.w + 4, 2);
+  ctx.fillRect(0, GROUND - 1, W, 3);
+  // flakes drift down and sway
+  for (let i = 0; i < 110; i++) {
+    const sp = .35 + (i % 3) * .25;
+    const y = (i * 37 + S.t * sp) % (H - 14) + 14;
+    const x = ((i * 53 + Math.sin((S.t + i * 23) * .03) * 6) % W + W) % W;
+    const big = i % 5 === 0;
+    ctx.fillStyle = `rgba(245,248,255,${(big ? .95 : .7) * a})`;
+    ctx.fillRect(Math.round(x), Math.round(y), big ? 2 : 1, big ? 2 : 1);
+  }
+}
 function drawRain() {
   if (!(S.rain > 0)) return;
   const a = Math.min(1, (RAIN_LEN - S.rain) / 60, S.rain / 60);
+  if (WEATHER === 'snow') return drawSnow(a);
   ctx.fillStyle = `rgba(15,25,70,${.35 * a})`; ctx.fillRect(0, 14, W, H - 14);
   // wet, shiny sills
   ctx.fillStyle = `rgba(150,210,255,${.95 * a})`;

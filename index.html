@@ -130,7 +130,8 @@ const sfx = {
   crash() { noise(.18, .06); },
   win()   { [523, 659, 784, 1046].forEach((f, i) => tone(f, .14, 'square', .04, i * .09)); },
   fail()  { [392, 330, 262].forEach((f, i) => tone(f, .16, 'triangle', .05, i * .14)); },
-  bzzt()  { tone(90, .25, 'sawtooth', .05); }
+  bzzt()  { tone(90, .25, 'sawtooth', .05); },
+  select() { tone(520, .05, 'square', .03); tone(780, .06, 'square', .03, .04); }
 };
 /* background music: original 4-bar chiptune loop */
 const midi = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -356,10 +357,28 @@ function drawWindow(w, deco) {
   ctx.fillStyle = '#6e5442'; ctx.fillRect(x - 4, y + w.h + 3, w.w + 8, 1);
 }
 
+/* ---------- difficulty ---------- */
+const DIFFS = {
+  easy:   { label: 'ЛЁГКИЙ',  tag: 'ЛЁГ',  tagCol: '#7be08a', timeMul: 1.6, timeDrop: 0, timeDropMax: 0,
+            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1 },
+  normal: { label: 'ОБЫЧНЫЙ', tag: 'ОБЫЧ', tagCol: '#cfc0e0', timeMul: 1,   timeDrop: 2, timeDropMax: 8,
+            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2 }
+};
+const DIFF_ORDER = ['easy', 'normal'];
+const DIFF_BTNS = { easy: { x: 76, y: 86, w: 80, h: 16 }, normal: { x: 164, y: 86, w: 80, h: 16 } };
+function loadHi(d) { return +store.get('wa-hi-' + d, d === 'normal' ? store.get('wa-hi', '0') : '0') || 0; }
+function saveHi() { store.set('wa-hi-' + S.diff, S.hi); }
+const DIFF = () => DIFFS[S.diff];
+
 /* ---------- state ---------- */
-const S = { mode: 'title', t: 0, modeT: 0, score: 0, hi: +store.get('wa-hi', '0') || 0, lives: 9, level: 1, roomsDone: 0,
+const S = { mode: 'title', t: 0, modeT: 0, score: 0, hi: 0, diff: DIFFS[store.get('wa-diff', 'easy')] ? store.get('wa-diff', 'easy') : 'easy', lives: 9, level: 1, roomsDone: 0,
   dog: { x: 340, dir: -1, anim: 0, chasing: false }, pots: [], parts: [], floaters: [], confetti: [],
   winTimer: 60, potTimer: 360, flash: 0, shake: 0, prevMode: null };
+S.hi = loadHi(S.diff);
+function setDiff(d) {
+  if (!DIFFS[d] || d === S.diff) return;
+  S.diff = d; S.hi = loadHi(d); store.set('wa-diff', d); sfx.select();
+}
 const cat = { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, face: 1, onGround: true, plat: null, coyote: 0, drop: 0, inv: 0, knock: 0, anim: 0 };
 let room = null;
 const keys = { left: false, right: false, down: false, jump: false };
@@ -374,7 +393,7 @@ function catBox() { return { x: cat.x + 2, y: cat.y, w: 12, h: CAT_H }; }
 function nextRoomType() { return ['mice', 'yarn', 'party'][S.roomsDone % 3]; }
 
 function newGame() {
-  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420, flash: 14 });
+  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, flash: 14 });
   S.dog = { x: 340, dir: -1, anim: 0, chasing: false };
   for (const w of windows) { w.open = 0; w.cool = 0; }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, face: 1, inv: 120, knock: 0, drop: 0 });
@@ -422,7 +441,7 @@ function hurt(msg) {
   if (cat.inv > 0) return;
   S.lives--; sfx.hurt(); S.shake = 10;
   burst(cat.x + 8, cat.y + 4, '#f39c3d', 14); floater(cat.x + 8, cat.y - 8, msg, '#ff8f8f');
-  if (S.lives <= 0) { S.hi = Math.max(S.hi, S.score); store.set('wa-hi', S.hi); setMode('gameover'); return; }
+  if (S.lives <= 0) { S.hi = Math.max(S.hi, S.score); saveHi(); setMode('gameover'); return; }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, inv: 120, knock: 0 });
   S.dog.x = 340; S.dog.dir = -1; S.pots = [];
 }
@@ -438,7 +457,7 @@ function updateAlley() {
     const openN = windows.filter(w => w.open > 0).length;
     const closed = windows.filter(w => w.open <= 0 && w.cool <= 0);
     if (openN < 2 && closed.length) {
-      const w = pick(closed); w.open = Math.max(160, 340 - lvl * 25); w.type = nextRoomType(); sfx.open();
+      const w = pick(closed); w.open = Math.round(Math.max(160, 340 - lvl * 25) * DIFF().winMul); w.type = nextRoomType(); sfx.open();
     }
     S.winTimer = Math.max(70, 170 - lvl * 15) + rnd(0, 60);
   }
@@ -450,16 +469,16 @@ function updateAlley() {
   }
 
   // dog
-  const d = S.dog, catLow = cat.y + CAT_H >= GROUND - 1 && cat.inv <= 0 && Math.abs(cat.x - d.x) < 110;
+  const d = S.dog, catLow = cat.y + CAT_H >= GROUND - 1 && cat.inv <= 0 && Math.abs(cat.x - d.x) < DIFF().dogRange;
   let spd;
   if (catLow) {
     if (!d.chasing) sfx.woof();
     d.chasing = true; d.dir = cat.x > d.x ? 1 : -1;
-    spd = Math.abs(cat.x - d.x) < 1 ? 0 : Math.min(1.45, 1.1 + lvl * .08);
+    spd = Math.abs(cat.x - d.x) < 1 ? 0 : Math.min(1.45, 1.1 + lvl * .08) * DIFF().dogSpeed;
   } else {
     d.chasing = false;
     if (d.x < 16) d.dir = 1; if (d.x > 286) d.dir = -1;
-    spd = .5 + lvl * .06;
+    spd = (.5 + lvl * .06) * DIFF().dogSpeed;
   }
   d.x += d.dir * spd; d.anim += spd * .12;
   if (cat.inv <= 0 && overlap(catBox(), { x: d.x + 3, y: GROUND - 9, w: 15, h: 9 })) hurt('ГАВ!');
@@ -468,7 +487,7 @@ function updateAlley() {
   if (--S.potTimer <= 0) {
     const w = pick(windows), x = w.x - 2 + rnd(0, w.w);
     S.pots.push({ x, y: w.y + w.h - 6, y0: w.y + w.h - 6, vy: 0, t: 55 });
-    S.potTimer = Math.max(80, 260 - lvl * 30) + rnd(0, 90);
+    S.potTimer = (Math.max(80, 260 - lvl * 30) + rnd(0, 90)) * DIFF().potMul;
   }
   for (const p of S.pots) {
     if (p.t > 0) { p.t--; continue; }
@@ -487,8 +506,9 @@ function drawPot(p) {
 }
 function drawHUD() {
   text('ОЧКИ ' + pad(S.score, 6), 4, 3);
-  spr(SPR.heart, 124, 4); text('x' + S.lives, 133, 3);
-  text('УР' + S.level, 166, 3, { color: '#ffd36b' });
+  spr(SPR.heart, 100, 4); text('x' + S.lives, 109, 3);
+  text('УР' + S.level, 134, 3, { color: '#ffd36b' });
+  text(DIFF().tag, 134 + ctx.measureText('УР' + S.level).width + 5, 4, { size: 6, color: DIFF().tagCol });
   text('РЕКОРД ' + pad(Math.max(S.hi, S.score), 6), 316, 3, { align: 'right', color: '#ff9fc8' });
 }
 function renderAlley() {
@@ -511,8 +531,8 @@ const YARN_COLS = ['#ff6fa8', '#6fd3ff', '#ffd36b', '#9b7bff'];
 
 function enterRoom(type, win) {
   sfx.enter();
-  const info = ROOM_INFO[type];
-  room = { type, win, need: info.need, caught: 0, t: Math.max(info.time - (S.level - 1) * 2, info.time - 8) * 60,
+  const info = ROOM_INFO[type], df = DIFF();
+  room = { type, win, need: info.need, caught: 0, t: (Math.round(info.time * df.timeMul) - Math.min((S.level - 1) * df.timeDrop, df.timeDropMax)) * 60,
            tMax: 0, intro: 100, end: 0, success: false, msg: '', items: [], plats: [], spawn: 30, vac: null };
   room.tMax = room.t;
   if (type === 'mice') {
@@ -577,7 +597,7 @@ function updateRoom() {
     if (v.x < 0) { v.x = 0; v.dir = 1; } if (v.x > W - 18) { v.x = W - 18; v.dir = -1; }
     if (v.cd <= 0 && overlap(cb, { x: v.x, y: ROOM_FLOOR - 9, w: 18, h: 9 })) {
       v.cd = 60; sfx.bzzt(); cat.vy = -4.2; cat.vx = (cat.x + 8 < v.x + 9 ? -1 : 1) * 2; cat.knock = 24;
-      R.t = Math.max(1, R.t - 120); floater(cat.x + 8, cat.y - 8, '-2 СЕК', '#ff8f8f');
+      R.t = Math.max(1, R.t - DIFF().vacSec * 60); floater(cat.x + 8, cat.y - 8, '-' + DIFF().vacSec + ' СЕК', '#ff8f8f');
     }
   } else {
     for (const g of R.items) {
@@ -608,7 +628,7 @@ function returnToAlley() {
   S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90;
   const nl = 1 + Math.floor(S.roomsDone / 2);
   if (nl > S.level) { S.level = nl; floater(W / 2, 100, 'УРОВЕНЬ ' + nl); }
-  S.hi = Math.max(S.hi, S.score); store.set('wa-hi', S.hi);
+  S.hi = Math.max(S.hi, S.score); saveHi();
   setMode('alley');
 }
 
@@ -721,7 +741,7 @@ function banner(main, sub) {
 /* ---------- celebrate ---------- */
 function startCelebrate() {
   S.score += 2000; S.lives = Math.min(9, S.lives + 1); S.confetti = [];
-  S.hi = Math.max(S.hi, S.score); store.set('wa-hi', S.hi);
+  S.hi = Math.max(S.hi, S.score); saveHi();
   setMode('celebrate'); birthdaySong();
 }
 function updateCelebrate() {
@@ -756,12 +776,26 @@ function renderTitle() {
   text('с днём рождения,', W / 2, 50, { align: 'center', size: 8, color: '#e8d8f0' });
   const nm = CONFIG.name + '!';
   text(nm, W / 2, 63, { align: 'center', size: fitSize(nm, 300, 16), color: '#ff9fc8', shadow: '#3a1838' });
-  if ((S.t >> 5) % 2 === 0) text(isTouch ? 'Нажми, чтобы начать' : 'Нажми пробел, чтобы начать', W / 2, 92, { align: 'center' });
+  for (const d of DIFF_ORDER) drawDiffBtn(d);
+  if ((S.t >> 5) % 2 === 0) text(isTouch ? 'Выбери и нажми' : '← → выбор, пробел старт', W / 2, 108, { align: 'center', size: 6, color: '#e8d8f0' });
   const how = 'Прыгай в светящиеся окна';
-  text(how, W / 2, 112, { align: 'center', size: fitSize(how, 300, 8), color: '#cfc0e0' });
-  text('Берегись собаки!', W / 2, 124, { align: 'center', size: 8, color: '#cfc0e0' });
-  if (CONFIG.from) text(CONFIG.from, W / 2, 162, { align: 'center', size: fitSize(CONFIG.from, 300, 8), color: '#ffd36b' });
+  text(how, W / 2, 150, { align: 'center', size: fitSize(how, 300, 8), color: '#cfc0e0' });
+  text('Берегись собаки!', W / 2, 162, { align: 'center', size: 8, color: '#cfc0e0' });
+  if (CONFIG.from) text(CONFIG.from, W / 2, 176, { align: 'center', size: fitSize(CONFIG.from, 300, 8), color: '#ffd36b' });
   if (S.hi > 0) text('РЕКОРД ' + pad(S.hi, 6), W / 2, 190, { align: 'center', size: 6, color: '#ff9fc8' });
+}
+function drawDiffBtn(d) {
+  const b = DIFF_BTNS[d], on = S.diff === d;
+  ctx.fillStyle = on ? '#3a1838' : 'rgba(18,10,28,.8)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+  ctx.fillStyle = on ? '#ffd36b' : '#6b5a7a';
+  const bw = on ? 2 : 1;
+  ctx.fillRect(b.x, b.y, b.w, bw); ctx.fillRect(b.x, b.y + b.h - bw, b.w, bw);
+  ctx.fillRect(b.x, b.y, bw, b.h); ctx.fillRect(b.x + b.w - bw, b.y, bw, b.h);
+  if (on) {
+    const ax = b.x + 5 + ((S.t >> 4) % 2);
+    for (let i = 0; i < 4; i++) ctx.fillRect(ax + i, b.y + 4 + i, 1, 8 - i * 2);
+  }
+  text(DIFFS[d].label, b.x + b.w / 2 + (on ? 3 : 0), b.y + 4, { align: 'center', size: 8, color: on ? '#ffd36b' : '#cfc0e0' });
 }
 function renderGameOver() {
   renderAlley();
@@ -849,6 +883,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') return toggleMute();
   if (e.code === 'KeyP' || e.code === 'Escape') return togglePause();
   if (e.code === 'Enter' && !e.repeat) return press();
+  if (S.mode === 'title' && (k === 'left' || k === 'right') && !e.repeat) setDiff(k === 'left' ? 'easy' : 'normal');
   if (k) { if (k === 'jump' && !keys.jump) press(); keys[k] = true; }
 });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
@@ -856,7 +891,16 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && (S.mode === 'alley' || S.mode === 'room')) togglePause();
 });
-cv.addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (S.mode !== 'alley' && S.mode !== 'room') action(); });
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); ac();
+  if (S.mode === 'title') {
+    const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, py = (e.clientY - r.top) / r.height * H;
+    const d = DIFF_ORDER.find(k => overlap({ x: px, y: py, w: 1, h: 1 }, DIFF_BTNS[k]));
+    if (d) { setDiff(d); newGame(); }
+    return;
+  }
+  if (S.mode !== 'alley' && S.mode !== 'room') action();
+});
 
 const touch = document.getElementById('touch');
 if (isTouch) touch.hidden = false;
@@ -865,6 +909,7 @@ document.querySelectorAll('[data-k]').forEach(btn => {
   const k = btn.dataset.k;
   const on = e => {
     e.preventDefault(); ac();
+    if (S.mode === 'title' && (k === 'left' || k === 'right')) setDiff(k === 'left' ? 'easy' : 'normal');
     if (k === 'jump' && !keys.jump) press();
     keys[k] = true; btn.classList.add('on');
     try { btn.setPointerCapture(e.pointerId); } catch (_) {}
@@ -878,7 +923,7 @@ const pauseBtn = document.getElementById('pauseBtn'), muteBtn = document.getElem
 pauseBtn.addEventListener('click', () => { ac(); togglePause(); pauseBtn.blur(); });
 muteBtn.addEventListener('click', () => { ac(); toggleMute(); muteBtn.blur(); });
 muteBtn.textContent = muted ? 'Звук выкл' : 'Звук вкл';
-if (params.has('debug')) window.__wa = { S, cat, windows, enterRoom: t => enterRoom(t, windows[0]), get room() { return room; } };
+if (params.has('debug')) window.__wa = { S, cat, windows, DIFFS, setDiff, enterRoom: t => enterRoom(t, windows[0]), get room() { return room; } };
 })();
 </script>
 </body>

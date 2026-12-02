@@ -707,7 +707,7 @@ function updateRain() {
     // slides off straight away, faster and faster, toward the nearer edge
     const p = cat.plat, dir = cat.x + CAT_W / 2 < p.x + p.w / 2 ? -1 : 1;
     if (++cat.wetT === 1) floater(cat.x + 8, cat.y - 8, 'СКОЛЬЗКО!', '#8fd0ff');
-    cat.x += dir * Math.min(1.5, .3 + cat.wetT * .03);
+    cat.x += dir * Math.min(1.8, 1 + cat.wetT * .04);
   } else if (!cat.onGround || !cat.plat || cat.plat.kind !== 'sill') { cat.wetPlat = null; cat.wetT = 0; }
 }
 function drawRain() {

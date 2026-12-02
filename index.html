@@ -704,11 +704,10 @@ function updateRain() {
   else if (--S.rainTimer <= 0) { S.rain = RAIN_LEN; floater(W / 2, 30, 'ДОЖДЬ!', '#8fd0ff'); sfx.rain(); }
   if (S.rain > 0 && cat.onGround && cat.plat && cat.plat.kind === 'sill' && cat.knock <= 0) {
     if (cat.wetPlat !== cat.plat) { cat.wetPlat = cat.plat; cat.wetT = 0; }
-    if (++cat.wetT > 45) {
-      const p = cat.plat, dir = cat.x + CAT_W / 2 < p.x + p.w / 2 ? -1 : 1;
-      cat.x += dir * Math.min(1.5, (cat.wetT - 45) * .03);
-      if (cat.wetT === 46) floater(cat.x + 8, cat.y - 8, 'СКОЛЬЗКО!', '#8fd0ff');
-    }
+    // slides off straight away, faster and faster, toward the nearer edge
+    const p = cat.plat, dir = cat.x + CAT_W / 2 < p.x + p.w / 2 ? -1 : 1;
+    if (++cat.wetT === 1) floater(cat.x + 8, cat.y - 8, 'СКОЛЬЗКО!', '#8fd0ff');
+    cat.x += dir * Math.min(1.5, .3 + cat.wetT * .03);
   } else if (!cat.onGround || !cat.plat || cat.plat.kind !== 'sill') { cat.wetPlat = null; cat.wetT = 0; }
 }
 function drawRain() {

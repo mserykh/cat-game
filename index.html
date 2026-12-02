@@ -427,7 +427,7 @@ function drawWindow(w, deco) {
 /* ---------- difficulty ---------- */
 const DIFFS = {
   easy:   { label: 'ЛЁГКИЙ',  tag: 'ЛЁГ',  tagCol: '#7be08a', timeMul: 1.6, timeDrop: 0, timeDropMax: 0,
-            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false },
+            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 } },
   normal: { label: 'ОБЫЧНЫЙ', tag: 'ОБЫЧ', tagCol: '#cfc0e0', timeMul: 1,   timeDrop: 2, timeDropMax: 8,
             dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true }
 };
@@ -613,9 +613,9 @@ function renderAlley() {
 
 /* ---------- rooms ---------- */
 const ROOM_INFO = {
-  mice:  { need: 5, time: 25, label: 'МЫШИ',  intro: 'Поймай 5 мышей!' },
-  yarn:  { need: 5, time: 25, label: 'КЛУБКИ',  intro: 'Собери 5 клубков!' },
-  party: { need: 6, time: 35, label: 'ПОДАРКИ', intro: 'Найди все 6 подарков!' }
+  mice:  { need: 5, time: 25, label: 'МЫШИ',    intro: n => 'Поймай ' + n + ' ' + (n < 5 ? 'мышки' : 'мышей') + '!' },
+  yarn:  { need: 5, time: 25, label: 'КЛУБКИ',  intro: n => 'Собери ' + n + ' ' + (n < 5 ? 'клубка' : 'клубков') + '!' },
+  party: { need: 6, time: 35, label: 'ПОДАРКИ', intro: n => 'Найди все ' + n + ' подарков!' }
 };
 const GIFT_COLS = ['#ff6fa8', '#6fd3ff', '#ffd36b', '#9b7bff', '#7be08a', '#ff9f5a'];
 const YARN_COLS = ['#ff6fa8', '#6fd3ff', '#ffd36b', '#9b7bff'];
@@ -623,7 +623,7 @@ const YARN_COLS = ['#ff6fa8', '#6fd3ff', '#ffd36b', '#9b7bff'];
 function enterRoom(type, win) {
   sfx.enter();
   const info = ROOM_INFO[type], df = DIFF();
-  room = { type, win, need: info.need, caught: 0, t: (Math.round(info.time * df.timeMul) - Math.min((S.level - 1) * df.timeDrop, df.timeDropMax)) * 60,
+  room = { type, win, need: (df.need && df.need[type]) || info.need, caught: 0, t: (Math.round(info.time * df.timeMul) - Math.min((S.level - 1) * df.timeDrop, df.timeDropMax)) * 60,
            tMax: 0, intro: 100, end: 0, success: false, msg: '', items: [], plats: [], spawn: 30, vac: null };
   room.tMax = room.t;
   if (type === 'mice') {
@@ -817,7 +817,7 @@ function renderRoom() {
   text('ВРЕМЯ ' + secs, 316, 3, { align: 'right', color: secs <= 5 ? '#ff8f8f' : '#fff6e4' });
   ctx.fillStyle = '#2a1838'; ctx.fillRect(0, 12, W, 2);
   ctx.fillStyle = secs <= 5 ? '#ff6f6f' : '#ffd36b'; ctx.fillRect(0, 12, W * R.t / R.tMax, 2);
-  if (R.intro > 0) banner(ROOM_INFO[R.type].intro, R.type === 'party' ? 'Комната-сюрприз!' : null);
+  if (R.intro > 0) banner(ROOM_INFO[R.type].intro(R.need), R.type === 'party' ? 'Комната-сюрприз!' : null);
   if (R.end > 0) banner(R.msg);
 }
 function banner(main, sub) {

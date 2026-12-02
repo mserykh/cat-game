@@ -504,9 +504,9 @@ function drawWindow(w, deco) {
 /* ---------- difficulty ---------- */
 const DIFFS = {
   easy:   { label: 'ЛЁГКИЙ',  tag: 'ЛЁГ',  tagCol: '#7be08a', timeMul: 1.6, timeDrop: 0, timeDropMax: 0,
-            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 }, grannies: false },
+            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 }, grannies: false, backToStart: false },
   normal: { label: 'ОБЫЧНЫЙ', tag: 'ОБЫЧ', tagCol: '#cfc0e0', timeMul: 1,   timeDrop: 2, timeDropMax: 8,
-            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true, grannies: true }
+            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true, grannies: true,  backToStart: true }
 };
 const DIFF_ORDER = ['easy', 'normal'];
 const DIFF_BTNS = { easy: { x: 76, y: 86, w: 80, h: 16 }, normal: { x: 164, y: 86, w: 80, h: 16 } };
@@ -799,6 +799,11 @@ function exitRoom(success) {
 function returnToAlley() {
   const w = room && room.win;
   if (w) { w.open = 0; w.cool = 120; Object.assign(cat, { x: w.x + w.w / 2 - 8, y: w.y + w.h - CAT_H }); }
+  if (DIFF().backToStart) {
+    // normal mode: after any room the cat starts again at the bottom left and has to climb back up
+    Object.assign(cat, { x: 8, y: GROUND - CAT_H, face: 1, onGround: true, plat: null, drop: 0 });
+    S.dog.x = 340; S.dog.dir = -1; S.dog.chasing = false;
+  }
   Object.assign(cat, { vx: 0, vy: 0, inv: 90, knock: 0 });
   S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90; S.canCat = null; S.canTimer = 150; S.granny = null; S.grannyTimer = 180;
   const nl = 1 + Math.floor(S.roomsDone / 2);

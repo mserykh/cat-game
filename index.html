@@ -633,7 +633,9 @@ function updateAlley() {
   // windows open and close
   if (--S.winTimer <= 0) {
     const openN = windows.filter(w => w.open > 0).length;
-    const closed = windows.filter(w => w.open <= 0 && w.cool <= 0 && !(S.granny && S.granny.w === w));
+    // never open the window the cat is sitting in front of: it would be pulled into the room before seeing it light up
+    const cb = catBox();
+    const closed = windows.filter(w => w.open <= 0 && w.cool <= 0 && !(S.granny && S.granny.w === w) && !overlap(cb, w));
     if (openN < 2 && closed.length) {
       const w = pick(closed); w.open = Math.round(Math.max(160, 340 - lvl * 25) * DIFF().winMul); w.type = nextRoomType(); sfx.open();
     }

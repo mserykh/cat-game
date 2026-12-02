@@ -131,6 +131,8 @@ const sfx = {
   win()   { [523, 659, 784, 1046].forEach((f, i) => tone(f, .14, 'square', .04, i * .09)); },
   fail()  { [392, 330, 262].forEach((f, i) => tone(f, .16, 'triangle', .05, i * .14)); },
   bzzt()  { tone(90, .25, 'sawtooth', .05); },
+  meow()  { tone(520, .08, 'triangle', .045, 0, 260); tone(780, .2, 'triangle', .045, .08, -380); },
+  rattle() { tone(260 + Math.random() * 80, .03, 'square', .018); },
   select() { tone(520, .05, 'square', .03); tone(780, .06, 'square', .03, .04); }
 };
 /* background music: original 4-bar chiptune loop */
@@ -235,6 +237,14 @@ SPR.heart = makeSprite([
   '.hhhhh.',
   '..hhh..',
   '...h...'], { h: '#ff6fa8' });
+const STRAY_ROWS = [
+  'o........o',
+  'oo......oo',
+  'oooooooooo',
+  'oykooookyo',
+  'oooonnoooo',
+  '.oooooooo.'];
+SPR.strays = ['#8a8fa0', '#2e2838', '#ece6f2'].map(o => makeSprite(STRAY_ROWS, { o, y: '#c8ff5a', k: '#111', n: '#ff8fb1' }));
 const CAT_W = 16, CAT_H = 9;
 
 /* ---------- drawing helpers ---------- */
@@ -287,7 +297,7 @@ const windows = [];
 for (const y of WROWS) for (const x of WCOLS) windows.push({ x, y, w: WW, h: WH, open: 0, cool: 0, type: 'mice' });
 const CANS = [{ x: 34, w: 20, h: 22 }, { x: 98, w: 20, h: 30 }, { x: 156, w: 20, h: 16 }, { x: 212, w: 20, h: 26 }, { x: 272, w: 20, h: 30 }];
 const ALLEY_PLATS = [{ x: 0, y: FENCE_TOP, w: W, kind: 'fence' }];
-for (const c of CANS) ALLEY_PLATS.push({ x: c.x - 2, y: GROUND - c.h, w: c.w + 4, kind: 'can' });
+for (const c of CANS) { c.plat = { x: c.x - 2, y: GROUND - c.h, w: c.w + 4, kind: 'can' }; ALLEY_PLATS.push(c.plat); }
 for (const w of windows) ALLEY_PLATS.push({ x: w.x - 4, y: w.y + w.h, w: w.w + 8, kind: 'sill' });
 
 // pre-render static alley background
@@ -329,11 +339,67 @@ const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
     b.fillStyle = '#62708a'; for (let y = top + 7; y < GROUND - 2; y += 5) b.fillRect(c.x, y, c.w, 1);
     b.fillStyle = '#4f5b72'; b.fillRect(c.x + c.w - 3, top + 3, 3, c.h - 3);
     b.fillStyle = '#b4c0d4'; b.fillRect(c.x + 2, top + 3, 2, c.h - 3);
-    b.fillStyle = '#a3b0c6'; b.fillRect(c.x - 2, top, c.w + 4, 3);
-    b.fillStyle = '#d2dbea'; b.fillRect(c.x - 2, top, c.w + 4, 1);
-    b.fillStyle = '#4f5b72'; b.fillRect(c.x + c.w / 2 - 3, top - 2, 6, 2);
   }
 })();
+
+// stray cats in trash cans: shake (warn) -> pop up with the lid on the head -> hide
+const CC_WARN = 45, CC_UP = 60, CC_RISE = 7, CC_END = CC_WARN + CC_RISE + CC_UP + CC_RISE;
+function canRise(cc) {
+  const t = cc.t;
+  if (t < CC_WARN) return 0;
+  if (t < CC_WARN + CC_RISE) return t - CC_WARN + 1;
+  if (t < CC_WARN + CC_RISE + CC_UP) return CC_RISE;
+  return Math.max(0, CC_END - t);
+}
+function drawCans() {
+  for (const c of CANS) {
+    const top = GROUND - c.h, cc = S.canCat && S.canCat.c === c ? S.canCat : null;
+    let dx = 0, dy = 0;
+    if (cc) {
+      const r = canRise(cc);
+      if (cc.t < CC_WARN) { dx = (cc.t >> 1) % 2 ? 1 : -1; dy = (cc.t >> 2) % 2 ? -1 : 0; }
+      else if (r > 0) {
+        const hs = SPR.strays[cc.col], hx = c.x + c.w / 2 - hs.w / 2;
+        ctx.fillStyle = '#1b1620'; ctx.fillRect(c.x, top + 2, c.w, 1);
+        ctx.drawImage(hs.r, 0, 0, hs.w, r, Math.round(hx), top + 3 - r, hs.w, r);
+        dy = -r; dx = cc.t > CC_WARN + CC_RISE && cc.t < CC_WARN + CC_RISE + CC_UP && (S.t >> 4) % 3 === 0 ? 1 : 0;
+      }
+    }
+    const lx = c.x - 2 + dx, ly = top + dy;
+    ctx.fillStyle = '#a3b0c6'; ctx.fillRect(lx, ly, c.w + 4, 3);
+    ctx.fillStyle = '#d2dbea'; ctx.fillRect(lx, ly, c.w + 4, 1);
+    ctx.fillStyle = '#4f5b72'; ctx.fillRect(lx + c.w / 2 + 2 - 3, ly - 2, 6, 2);
+  }
+}
+function knockOffCan(c) {
+  const dir = cat.x + CAT_W / 2 < c.x + c.w / 2 ? -1 : 1;
+  Object.assign(cat, { vy: -3.2, vx: dir * 1.6, knock: 30, drop: 30, onGround: false, plat: null, coyote: 0 });
+  sfx.meow(); floater(c.x + c.w / 2, GROUND - c.h - 18, 'МЯУ!', '#e8d8f0');
+}
+function updateCanCats() {
+  const cc = S.canCat;
+  if (!cc) {
+    if (!DIFF().canCats || --S.canTimer > 0) return;
+    const mine = CANS.find(c => cat.plat === c.plat);
+    S.canCat = { c: mine && Math.random() < .5 ? mine : pick(CANS), t: 0, col: (Math.random() * SPR.strays.length) | 0, hit: false };
+    return;
+  }
+  cc.t++;
+  if (cc.t < CC_WARN && cc.t % 8 === 1) sfx.rattle();
+  if (cc.t >= CC_WARN && !cc.hit) {
+    const c = cc.c, r = canRise(cc), hs = SPR.strays[cc.col];
+    const head = { x: c.x + c.w / 2 - hs.w / 2 - 2, y: GROUND - c.h - r - 2, w: hs.w + 4, h: r + 4 };
+    if ((cat.onGround && cat.plat === c.plat) || (r >= 3 && overlap(catBox(), head))) { cc.hit = true; knockOffCan(c); }
+  }
+  if (cc.t >= CC_END) {
+    S.canCat = null;
+    S.canTimer = Math.max(150, 360 - S.level * 30) + rnd(0, 120);
+  }
+}
+function alleyPlats() {
+  const cc = S.canCat;
+  return cc && cc.t >= CC_WARN ? ALLEY_PLATS.filter(p => p !== cc.c.plat) : ALLEY_PLATS;
+}
 
 function drawWindow(w, deco) {
   const { x, y } = w, lit = deco !== undefined ? deco : w.open > 0;
@@ -360,9 +426,9 @@ function drawWindow(w, deco) {
 /* ---------- difficulty ---------- */
 const DIFFS = {
   easy:   { label: 'ЛЁГКИЙ',  tag: 'ЛЁГ',  tagCol: '#7be08a', timeMul: 1.6, timeDrop: 0, timeDropMax: 0,
-            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1 },
+            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false },
   normal: { label: 'ОБЫЧНЫЙ', tag: 'ОБЫЧ', tagCol: '#cfc0e0', timeMul: 1,   timeDrop: 2, timeDropMax: 8,
-            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2 }
+            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true }
 };
 const DIFF_ORDER = ['easy', 'normal'];
 const DIFF_BTNS = { easy: { x: 76, y: 86, w: 80, h: 16 }, normal: { x: 164, y: 86, w: 80, h: 16 } };
@@ -373,7 +439,7 @@ const DIFF = () => DIFFS[S.diff];
 /* ---------- state ---------- */
 const S = { mode: 'title', t: 0, modeT: 0, score: 0, hi: 0, diff: DIFFS[store.get('wa-diff', 'easy')] ? store.get('wa-diff', 'easy') : 'easy', lives: 9, level: 1, roomsDone: 0,
   dog: { x: 340, dir: -1, anim: 0, chasing: false }, pots: [], parts: [], floaters: [], confetti: [],
-  winTimer: 60, potTimer: 360, flash: 0, shake: 0, prevMode: null };
+  winTimer: 60, potTimer: 360, canCat: null, canTimer: 300, flash: 0, shake: 0, prevMode: null };
 S.hi = loadHi(S.diff);
 function setDiff(d) {
   if (!DIFFS[d] || d === S.diff) return;
@@ -393,7 +459,7 @@ function catBox() { return { x: cat.x + 2, y: cat.y, w: 12, h: CAT_H }; }
 function nextRoomType() { return ['mice', 'yarn', 'party'][S.roomsDone % 3]; }
 
 function newGame() {
-  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, flash: 14 });
+  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, canCat: null, canTimer: 300, flash: 14 });
   S.dog = { x: 340, dir: -1, anim: 0, chasing: false };
   for (const w of windows) { w.open = 0; w.cool = 0; }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, face: 1, inv: 120, knock: 0, drop: 0 });
@@ -443,13 +509,14 @@ function hurt(msg) {
   burst(cat.x + 8, cat.y + 4, '#f39c3d', 14); floater(cat.x + 8, cat.y - 8, msg, '#ff8f8f');
   if (S.lives <= 0) { S.hi = Math.max(S.hi, S.score); saveHi(); setMode('gameover'); return; }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, inv: 120, knock: 0 });
-  S.dog.x = 340; S.dog.dir = -1; S.pots = [];
+  S.dog.x = 340; S.dog.dir = -1; S.pots = []; S.canCat = null; S.canTimer = 240;
 }
 
 /* ---------- alley ---------- */
 function updateAlley() {
   const lvl = S.level;
-  updateCat(ALLEY_PLATS, GROUND);
+  updateCanCats();
+  updateCat(alleyPlats(), GROUND);
   if (cat.inv > 0) cat.inv--;
 
   // windows open and close
@@ -514,6 +581,7 @@ function drawHUD() {
 function renderAlley() {
   ctx.drawImage(bg, 0, 0);
   for (const w of windows) drawWindow(w);
+  drawCans();
   for (const p of S.pots) drawPot(p);
   drawCat();
   const d = S.dog; spr(((d.anim | 0) % 2) ? SPR.dogA : SPR.dogB, d.x, GROUND - 10, d.dir);
@@ -625,7 +693,7 @@ function returnToAlley() {
   const w = room && room.win;
   if (w) { w.open = 0; w.cool = 120; Object.assign(cat, { x: w.x + w.w / 2 - 8, y: w.y + w.h - CAT_H }); }
   Object.assign(cat, { vx: 0, vy: 0, inv: 90, knock: 0 });
-  S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90;
+  S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90; S.canCat = null; S.canTimer = 240;
   const nl = 1 + Math.floor(S.roomsDone / 2);
   if (nl > S.level) { S.level = nl; floater(W / 2, 100, 'УРОВЕНЬ ' + nl); }
   S.hi = Math.max(S.hi, S.score); saveHi();
@@ -769,6 +837,7 @@ function renderCelebrate() {
 function renderTitle() {
   ctx.drawImage(bg, 0, 0);
   windows.forEach((w, i) => drawWindow(w, Math.sin(i * 2.1 + S.t * .012) > .55));
+  drawCans();
   ctx.fillStyle = 'rgba(12,6,26,.62)'; ctx.fillRect(0, 0, W, H);
   const tx = (S.t * .7) % (W + 40) - 20;
   spr(((S.t / 6 | 0) % 2) ? SPR.catWalkA : SPR.catWalkB, tx, FENCE_TOP - CAT_H, 1);
@@ -923,7 +992,7 @@ const pauseBtn = document.getElementById('pauseBtn'), muteBtn = document.getElem
 pauseBtn.addEventListener('click', () => { ac(); togglePause(); pauseBtn.blur(); });
 muteBtn.addEventListener('click', () => { ac(); toggleMute(); muteBtn.blur(); });
 muteBtn.textContent = muted ? 'Звук выкл' : 'Звук вкл';
-if (params.has('debug')) window.__wa = { S, cat, windows, DIFFS, setDiff, enterRoom: t => enterRoom(t, windows[0]), get room() { return room; } };
+if (params.has('debug')) window.__wa = { S, cat, windows, DIFFS, setDiff, CANS, enterRoom: t => enterRoom(t, windows[0]), get room() { return room; } };
 })();
 </script>
 </body>

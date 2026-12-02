@@ -133,6 +133,8 @@ const sfx = {
   bzzt()  { tone(90, .25, 'sawtooth', .05); },
   grumble() { tone(170, .12, 'sawtooth', .04, 0, 40); tone(150, .22, 'sawtooth', .04, .13, -50); },
   rain()  { noise(.8, .035); },
+  beep()  { tone(880, .06, 'square', .035); tone(880, .08, 'square', .035, .1); },
+  vroom() { tone(110, .25, 'sawtooth', .025, 0, 160); },
   meow()  { tone(520, .08, 'triangle', .045, 0, 260); tone(780, .2, 'triangle', .045, .08, -380); },
   rattle() { tone(260 + Math.random() * 80, .03, 'square', .018); },
   select() { tone(520, .05, 'square', .03); tone(780, .06, 'square', .03, .04); }
@@ -230,6 +232,16 @@ SPR.dogB = makeSprite([...dogTop, '...DD.D....DD.D.....', '...d...d...d...d....'
 const DOG2_PAL = { D: '#6a6372', d: '#3a3440', k: '#f4f0e8', n: '#111', c: '#3a7bd5' };
 SPR.dog2A = makeSprite([...dogTop, '..DD.DD.....DD.DD...', '..d...d.....d...d...'], DOG2_PAL);
 SPR.dog2B = makeSprite([...dogTop, '...DD.D....DD.D.....', '...d...d...d...d....'], DOG2_PAL);
+// RC toy car for the kitchen (normal mode), faces right
+SPR.rcCar = makeSprite([
+  '...........a....',
+  '....rrrrrrra....',
+  '...rwwrwwwrr....',
+  '..rrwwrwwwwrr...',
+  'rrrrrrrrrrrrrrry',
+  'dddrrrrrrrrrrddr',
+  '.kkk.......kkk..',
+  '.kgk.......kgk..'], { r: '#e0413a', w: '#9fd8ff', d: '#a02a26', k: '#1b1210', g: '#7a7a8a', y: '#ffe9a8', a: '#2a1838' });
 SPR.mouse = makeSprite([
   '.....pg..',
   '..gggggkg',
@@ -510,9 +522,9 @@ function drawWindow(w, deco) {
 /* ---------- difficulty ---------- */
 const DIFFS = {
   easy:   { label: 'ЛЁГКИЙ',  tag: 'ЛЁГ',  tagCol: '#7be08a', timeMul: 1.6, timeDrop: 0, timeDropMax: 0,
-            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 }, grannies: false, backToStart: false, rain: false, dog2Level: 0, wobblyCans: false },
+            dogSpeed: .75, dogRange: 80,  potMul: 1.7, winMul: 1.4, vacSec: 1, canCats: false, potBrush: false, need: { mice: 3, yarn: 2 }, grannies: false, backToStart: false, rain: false, dog2Level: 0, wobblyCans: false, rcCar: false },
   normal: { label: 'ОБЫЧНЫЙ', tag: 'ОБЫЧ', tagCol: '#cfc0e0', timeMul: 1,   timeDrop: 2, timeDropMax: 8,
-            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true, grannies: true,  backToStart: true,  rain: true,  dog2Level: 3, wobblyCans: true }
+            dogSpeed: 1,   dogRange: 110, potMul: 1,   winMul: 1,   vacSec: 2, canCats: true,  potBrush: true, grannies: true,  backToStart: true,  rain: true,  dog2Level: 3, wobblyCans: true,  rcCar: true }
 };
 const DIFF_ORDER = ['easy', 'normal'];
 const DIFF_BTNS = { easy: { x: 76, y: 86, w: 80, h: 16 }, normal: { x: 164, y: 86, w: 80, h: 16 } };
@@ -782,6 +794,7 @@ function enterRoom(type, win) {
   if (type === 'mice') {
     room.plats = [{ x: 118, y: 150, w: 84, kind: 'table' }, { x: 16, y: 118, w: 70, kind: 'shelf' },
                   { x: 232, y: 116, w: 72, kind: 'shelf' }, { x: 128, y: 84, w: 64, kind: 'shelf' }];
+    if (df.rcCar) room.car = { x: 280, dir: -1, cd: 0, spd: 0, drive: 0, wait: 90 };
   } else if (type === 'yarn') {
     room.plats = [{ x: 30, y: 154, w: 84, kind: 'couch' }, { x: 140, y: 136, w: 36, kind: 'table' },
                   { x: 206, y: 110, w: 64, kind: 'books' }];
@@ -823,6 +836,27 @@ function updateRoom() {
       if (Math.random() < .008) m.dir *= -1;
       if (--m.life <= 0) { m.dead = true; burst(m.x + 4, m.y + 2, '#c9c2d6', 5); }
       if (!m.dead && overlap(cb, { x: m.x, y: m.y, w: 9, h: 4 })) { m.dead = true; got(m.x + 4, m.y, '#c9c2d6'); }
+    }
+    const car = R.car;
+    if (car) {
+      // drives in dashes: revs in place (headlight blinking), then zooms off, sometimes turning around
+      if (car.cd > 0) car.cd--;
+      if (car.wait > 0) {
+        car.spd = 0;
+        if (--car.wait === 0) {
+          if (Math.random() < .35) car.dir *= -1;
+          car.drive = rnd(50, 110); sfx.vroom();
+        }
+      } else {
+        car.spd = Math.min(2.2 + S.level * .1, car.spd + .15);
+        if (--car.drive <= 0) car.wait = rnd(30, 60);
+      }
+      car.x += car.dir * car.spd;
+      if (car.x < 0) { car.x = 0; car.dir = 1; } if (car.x > W - 16) { car.x = W - 16; car.dir = -1; }
+      if (car.cd <= 0 && overlap(cb, { x: car.x, y: ROOM_FLOOR - 7, w: 16, h: 7 })) {
+        car.cd = 60; sfx.beep(); cat.vy = -4.2; cat.vx = (cat.x + 8 < car.x + 8 ? -1 : 1) * 2; cat.knock = 24;
+        R.t = Math.max(1, R.t - DIFF().vacSec * 60); floater(cat.x + 8, cat.y - 8, '-' + DIFF().vacSec + ' СЕК', '#ff8f8f');
+      }
     }
   } else if (R.type === 'yarn') {
     if (--R.spawn <= 0 && R.items.length < 2) {
@@ -961,6 +995,11 @@ function renderRoom() {
   drawRoomBg(R.type);
   for (const p of R.plats) drawPlat(p);
   if (R.type === 'mice') for (const m of R.items) spr(SPR.mouse, m.x, m.y, m.dir);
+  if (R.car) {
+    const car = R.car, jig = car.wait > 0 && (S.t >> 1) % 2 ? -1 : 0;
+    spr(SPR.rcCar, car.x, ROOM_FLOOR - 8 + jig, car.dir);
+    if (car.wait > 0 && (S.t >> 3) % 2) { ctx.fillStyle = 'rgba(255,233,168,.5)'; ctx.fillRect(car.dir > 0 ? car.x + 16 : car.x - 6, ROOM_FLOOR - 5, 6, 2); }
+  }
   if (R.type === 'yarn') {
     for (const y of R.items) drawYarn(y.x, y.y, y.r, y.col);
     const v = R.vac;

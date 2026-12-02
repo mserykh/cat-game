@@ -33,7 +33,7 @@ So for her birthday I made this browser game based on that memory. **Cat Yard** 
 
 Choose on the title screen:
 - **Easy**: catch only 3 mice and 2 balls of yarn, more time in rooms, a slower dog, fewer flowerpots, windows stay open longer.
-- **Normal**: the classic game, which gets harder with each level. Stray cats pop out of the trash cans with the lid on their heads and knock your cat off. A flowerpot whizzing right past scares the cat and it falls down too. Grandma and Grandpa look out of the dark windows and shoo the cat off the sill, and that costs a life. After every room the cat starts again at the bottom and has to climb back up. When it rains, window sills get slippery: the cat starts sliding off right away, so keep jumping. From level 3 a second dog joins the first. Short trash cans wobble, so the fence can only be reached from one of the two tall cans.
+- **Normal**: the classic game, which gets harder with each level. Stray cats pop out of the trash cans with the lid on their heads and knock your cat off. A flowerpot whizzing right past scares the cat and it falls down too. Grandma and Grandpa look out of the dark windows and shoo the cat off the sill, and that costs a life. After every room the cat starts again at the bottom and has to climb back up. When it rains, window sills get slippery: the cat starts sliding off right away, so keep jumping. From level 3 a second dog joins the first. Short trash cans wobble, so the fence can only be reached from one of the two tall cans. In the kitchen with the mice, a radio-controlled toy car dashes across the floor.
 
 Each difficulty has its own high score.
 
@@ -84,7 +84,7 @@ It's a single file with no build step. Just open `index.html` in a browser.
 
 Выбирается на заставке:
 - **Лёгкий**: поймать всего 3 мышки и 2 клубка, больше времени в комнатах, собака медленнее, горшки падают реже, окна горят дольше.
-- **Обычный**: классическая игра, которая усложняется с каждым уровнем. Из мусорных баков высовываются бродячие коты с крышкой на голове и сбрасывают кошку вниз. Горшок, пролетевший совсем рядом, тоже пугает кошку, и она падает. Из тёмных окон выглядывают бабушка и дедушка и прогоняют кошку с подоконника, а это минус жизнь. После каждой комнаты кошка снова оказывается внизу, на старте, и забирается наверх заново. В дождь подоконники скользкие: кошка сразу начинает съезжать, поэтому надо прыгать дальше без остановки. С 3-го уровня во дворе бегает вторая собака. Низкие баки шатаются, и на забор можно запрыгнуть только с одного из двух высоких баков.
+- **Обычный**: классическая игра, которая усложняется с каждым уровнем. Из мусорных баков высовываются бродячие коты с крышкой на голове и сбрасывают кошку вниз. Горшок, пролетевший совсем рядом, тоже пугает кошку, и она падает. Из тёмных окон выглядывают бабушка и дедушка и прогоняют кошку с подоконника, а это минус жизнь. После каждой комнаты кошка снова оказывается внизу, на старте, и забирается наверх заново. В дождь подоконники скользкие: кошка сразу начинает съезжать, поэтому надо прыгать дальше без остановки. С 3-го уровня во дворе бегает вторая собака. Низкие баки шатаются, и на забор можно запрыгнуть только с одного из двух высоких баков. На кухне с мышами по полу носится радиоуправляемая машинка.
 
 Рекорд у каждой сложности свой.
 

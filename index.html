@@ -342,13 +342,12 @@ const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
   }
 })();
 
-// stray cats in trash cans: shake (warn) -> pop up with the lid on the head -> hide
-const CC_WARN = 45, CC_UP = 60, CC_RISE = 7, CC_END = CC_WARN + CC_RISE + CC_UP + CC_RISE;
+// stray cats in trash cans: pop up at once (shaking, rattling) with the lid on the head -> hide
+const CC_SHAKE = 24, CC_UP = 60, CC_RISE = 7, CC_END = CC_RISE + CC_UP + CC_RISE;
 function canRise(cc) {
   const t = cc.t;
-  if (t < CC_WARN) return 0;
-  if (t < CC_WARN + CC_RISE) return t - CC_WARN + 1;
-  if (t < CC_WARN + CC_RISE + CC_UP) return CC_RISE;
+  if (t < CC_RISE) return t + 1;
+  if (t < CC_RISE + CC_UP) return CC_RISE;
   return Math.max(0, CC_END - t);
 }
 function drawCans() {
@@ -357,12 +356,12 @@ function drawCans() {
     let dx = 0, dy = 0;
     if (cc) {
       const r = canRise(cc);
-      if (cc.t < CC_WARN) { dx = (cc.t >> 1) % 2 ? 1 : -1; dy = (cc.t >> 2) % 2 ? -1 : 0; }
-      else if (r > 0) {
-        const hs = SPR.strays[cc.col], hx = c.x + c.w / 2 - hs.w / 2;
+      if (r > 0) {
+        const shake = cc.t < CC_SHAKE ? ((cc.t >> 1) % 2 ? 1 : -1) : 0;
+        const hs = SPR.strays[cc.col], hx = c.x + c.w / 2 - hs.w / 2 + shake;
         ctx.fillStyle = '#1b1620'; ctx.fillRect(c.x, top + 2, c.w, 1);
         ctx.drawImage(hs.r, 0, 0, hs.w, r, Math.round(hx), top + 3 - r, hs.w, r);
-        dy = -r; dx = cc.t > CC_WARN + CC_RISE && cc.t < CC_WARN + CC_RISE + CC_UP && (S.t >> 4) % 3 === 0 ? 1 : 0;
+        dy = -r; dx = shake || (cc.t > CC_RISE && cc.t < CC_RISE + CC_UP && (S.t >> 4) % 3 === 0 ? 1 : 0);
       }
     }
     const lx = c.x - 2 + dx, ly = top + dy;
@@ -385,20 +384,20 @@ function updateCanCats() {
     return;
   }
   cc.t++;
-  if (cc.t < CC_WARN && cc.t % 8 === 1) sfx.rattle();
-  if (cc.t >= CC_WARN && !cc.hit) {
+  if (cc.t < CC_SHAKE && cc.t % 6 === 1) sfx.rattle();
+  if (!cc.hit) {
     const c = cc.c, r = canRise(cc), hs = SPR.strays[cc.col];
     const head = { x: c.x + c.w / 2 - hs.w / 2 - 2, y: GROUND - c.h - r - 2, w: hs.w + 4, h: r + 4 };
     if ((cat.onGround && cat.plat === c.plat) || (r >= 3 && overlap(catBox(), head))) { cc.hit = true; knockOffCan(c); }
   }
   if (cc.t >= CC_END) {
     S.canCat = null;
-    S.canTimer = Math.max(150, 360 - S.level * 30) + rnd(0, 120);
+    S.canTimer = Math.max(90, 220 - S.level * 25) + rnd(0, 90);
   }
 }
 function alleyPlats() {
   const cc = S.canCat;
-  return cc && cc.t >= CC_WARN ? ALLEY_PLATS.filter(p => p !== cc.c.plat) : ALLEY_PLATS;
+  return cc ? ALLEY_PLATS.filter(p => p !== cc.c.plat) : ALLEY_PLATS;
 }
 
 function drawWindow(w, deco) {
@@ -459,7 +458,7 @@ function catBox() { return { x: cat.x + 2, y: cat.y, w: 12, h: CAT_H }; }
 function nextRoomType() { return ['mice', 'yarn', 'party'][S.roomsDone % 3]; }
 
 function newGame() {
-  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, canCat: null, canTimer: 300, flash: 14 });
+  Object.assign(S, { score: 0, lives: 9, level: 1, roomsDone: 0, pots: [], parts: [], floaters: [], winTimer: 60, potTimer: 420 * DIFF().potMul, canCat: null, canTimer: 180, flash: 14 });
   S.dog = { x: 340, dir: -1, anim: 0, chasing: false };
   for (const w of windows) { w.open = 0; w.cool = 0; }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, face: 1, inv: 120, knock: 0, drop: 0 });
@@ -509,7 +508,7 @@ function hurt(msg) {
   burst(cat.x + 8, cat.y + 4, '#f39c3d', 14); floater(cat.x + 8, cat.y - 8, msg, '#ff8f8f');
   if (S.lives <= 0) { S.hi = Math.max(S.hi, S.score); saveHi(); setMode('gameover'); return; }
   Object.assign(cat, { x: 8, y: GROUND - CAT_H, vx: 0, vy: 0, inv: 120, knock: 0 });
-  S.dog.x = 340; S.dog.dir = -1; S.pots = []; S.canCat = null; S.canTimer = 240;
+  S.dog.x = 340; S.dog.dir = -1; S.pots = []; S.canCat = null; S.canTimer = 150;
 }
 
 /* ---------- alley ---------- */
@@ -693,7 +692,7 @@ function returnToAlley() {
   const w = room && room.win;
   if (w) { w.open = 0; w.cool = 120; Object.assign(cat, { x: w.x + w.w / 2 - 8, y: w.y + w.h - CAT_H }); }
   Object.assign(cat, { vx: 0, vy: 0, inv: 90, knock: 0 });
-  S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90; S.canCat = null; S.canTimer = 240;
+  S.pots = []; S.parts = []; S.flash = 14; S.winTimer = 90; S.canCat = null; S.canTimer = 150;
   const nl = 1 + Math.floor(S.roomsDone / 2);
   if (nl > S.level) { S.level = nl; floater(W / 2, 100, 'УРОВЕНЬ ' + nl); }
   S.hi = Math.max(S.hi, S.score); saveHi();
